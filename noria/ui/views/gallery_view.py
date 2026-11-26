@@ -5,8 +5,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QModelIndex, QRectF, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QFont, QFontMetrics, QPainter, QPainterPath, QPixmap
-from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QHBoxLayout, QLabel, QListView, QListWidget,
-                               QListWidgetItem, QMenu, QSlider, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QLabel, QListView, QListWidget, QListWidgetItem,
+                               QMenu, QSlider, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
 
 from ...core.media import DOC_EXTS, IMAGE_EXTS
 from ...core.text import plural
@@ -14,6 +14,7 @@ from .. import icons
 from ..theme import theme
 from ..widgets import EmptyState, SearchField, button
 from .entry_view import _header
+from ..widgets.common import exec_dialog
 
 ROLE = Qt.ItemDataRole.UserRole
 
@@ -236,7 +237,7 @@ class GalleryView(QWidget):
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
             return
         from ..dialogs.media_picker import ImageViewer
-        ImageViewer(self, str(path), m["title"] or m["filename"]).exec()
+        exec_dialog(ImageViewer(self, str(path), m["title"] or m["filename"]))
 
     def _menu(self, pos) -> None:
         it = self.list.itemAt(pos)
@@ -256,6 +257,7 @@ class GalleryView(QWidget):
         m.addAction(icons.icon("trash-2"), f"Mover para a lixeira ({len(ids)})",
                     lambda: [self.p.media.trash(i) for i in ids])
         m.exec(self.list.viewport().mapToGlobal(pos))
+        m.deleteLater()
 
     def _link(self, ids: list[int]) -> None:
         from ..dialogs.pickers import PickDialog

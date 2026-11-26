@@ -14,6 +14,7 @@ from ..editor.textformat import EditorStyle
 from ..theme import theme
 from ..widgets import (AutoTextEdit, ElidedLabel, FlowLayout, IconButton, RoundedImage, SearchField, button, chip,
                        clear_layout, section_label)
+from ..widgets.common import exec_dialog
 
 
 def _header(ws, parent) -> tuple[QWidget, ElidedLabel, QHBoxLayout]:
@@ -93,7 +94,7 @@ class MediaStrip(QWidget):
     def _from_gallery(self) -> None:
         from ..dialogs.media_picker import MediaPickDialog
         d = MediaPickDialog(self, self.ws.project)
-        if d.exec():
+        if exec_dialog(d):
             for mid in d.selected_ids():
                 self._link(mid)
             self.refresh()
@@ -118,6 +119,7 @@ class MediaStrip(QWidget):
         m.addAction(icons.icon("unlink"), "Desassociar (a imagem continua na galeria)",
                     lambda: (p.media.unlink(mid, *self.ref[:2]), self.refresh()))
         m.exec(w.mapToGlobal(pos))
+        m.deleteLater()
 
 
 class EntryView(QWidget):
@@ -299,7 +301,7 @@ class EntryView(QWidget):
         self.meta.setText(f"Criado {human_datetime(e['created_at'])} · modificado {human_datetime(e['updated_at'])}")
         self.scroll.verticalScrollBar().setValue(0)
         if new:
-            QTimer.singleShot(0, lambda: (self.name.setFocus(), self.name.selectAll()))
+            QTimer.singleShot(0, self, lambda: (self.name.setFocus(), self.name.selectAll()))
 
     def reload(self) -> None:
         if self.entry_id:
@@ -480,6 +482,7 @@ class EntryView(QWidget):
             m.addAction(icons.icon("x"), "Remover imagem principal",
                         lambda: self.p.encyclopedia.update(self.entry_id, image_id=None))
         m.exec(self.image.mapToGlobal(self.image.rect().bottomLeft()))
+        m.deleteLater()
 
     def _import_main(self) -> None:
         from ..dialogs.media_picker import import_images
@@ -493,7 +496,7 @@ class EntryView(QWidget):
     def _pick_main(self) -> None:
         from ..dialogs.media_picker import MediaPickDialog
         d = MediaPickDialog(self, self.p, multi=False)
-        if d.exec() and d.selected_ids():
+        if exec_dialog(d) and d.selected_ids():
             mid = d.selected_ids()[0]
             self.p.media.link(mid, "entry", self.entry_id)
             self.p.encyclopedia.update(self.entry_id, image_id=mid)
@@ -529,11 +532,11 @@ class EntryView(QWidget):
         elif topic == "tree":
             self._load_books()
         elif topic == "categories":
-            QTimer.singleShot(0, self.reload)
+            QTimer.singleShot(0, self, self.reload)
         elif topic == "relations":
             self._load_books()
             if self.relations is not None:
-                QTimer.singleShot(0, self.relations.refresh)
+                QTimer.singleShot(0, self, self.relations.refresh)
 
 
 # ---- página da categoria ----------------------------------------------------------

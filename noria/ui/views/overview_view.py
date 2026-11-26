@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from PySide6.QtCore import QRectF, QSize, Qt, QTimer
+from PySide6.QtCore import QRectF, Qt, QTimer
 from PySide6.QtGui import QPainter, QPen
 from PySide6.QtWidgets import (QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QProgressBar, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
@@ -40,7 +40,8 @@ class DaysChart(QWidget):
         w, h = self.width(), self.height()
         n = len(self.data)
         top_pad, bottom_pad = 16, 22
-        label_w = 70 if self.goal else 0
+        goal_text = f"meta {format_int(self.goal)}" if self.goal else ""
+        label_w = self.fontMetrics().horizontalAdvance(goal_text) + 14 if self.goal else 0
         peak = max([v for _, v in self.data] + [self.goal, 1])
         bw = (w - label_w) / n
         if self.goal:
@@ -51,13 +52,13 @@ class DaysChart(QWidget):
             p.drawLine(0, int(gy), int(w - label_w + 4), int(gy))
             p.setPen(theme.color("muted"))
             p.drawText(QRectF(w - label_w + 8, gy - 8, label_w - 8, 16), Qt.AlignmentFlag.AlignLeft |
-                       Qt.AlignmentFlag.AlignVCenter, f"meta {format_int(self.goal)}")
+                       Qt.AlignmentFlag.AlignVCenter, goal_text)
         today = date.today().isoformat()
         for i, (day, v) in enumerate(self.data):
             bh = (h - top_pad - bottom_pad) * (v / peak) if peak else 0
             x = i * bw + bw * 0.2
             r = QRectF(x, h - bottom_pad - bh, bw * 0.6, max(bh, 2 if v else 1))
-            col = theme.color("accent") if v >= self.goal > 0 else theme.color("accent")
+            col = theme.color("accent")
             if not v:
                 col = theme.color("bg4")
             elif self.goal and v < self.goal:
@@ -187,6 +188,7 @@ class OverviewView(QWidget):
         lay.addStretch(1)
         self._timer = QTimer(self, singleShot=True, interval=300)
         self._timer.timeout.connect(self.refresh)
+        theme.changed.connect(self._timer.start)
 
     def load(self, ref, **_kw) -> None:
         self.refresh()

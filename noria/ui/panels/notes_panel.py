@@ -72,7 +72,7 @@ class NotesTree(QTreeWidget):
         if t is None or dragged is None:
             return
         nid = dragged.data(0, ROLE)[1]
-        QTimer.singleShot(0, lambda: self.panel.move(nid, t[0], t[1]))
+        QTimer.singleShot(0, self, lambda: self.panel.move(nid, t[0], t[1]))
 
     def keyPressEvent(self, e) -> None:  # noqa: N802
         it = self.currentItem()
@@ -340,6 +340,7 @@ class NotesPanel(QWidget):
                 m.addAction(icons.icon(icon_name), f"Nova: {label.lower()}", lambda _=False, k=key: self.new_note(k))
             m.addAction(icons.icon("folder-plus"), "Nova pasta", self.new_folder)
         m.exec(self.tree.viewport().mapToGlobal(pos))
+        m.deleteLater()
 
     def on_project_event(self, topic: str, data: dict) -> None:
         if topic in ("notes", "trash"):

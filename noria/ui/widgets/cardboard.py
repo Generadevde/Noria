@@ -1,7 +1,7 @@
 """Quadro de cartões (estilo cortiça): capítulos e cenas com sinopse, para reorganizar arrastando."""
 from __future__ import annotations
 
-from PySide6.QtCore import QModelIndex, QPoint, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QModelIndex, QPoint, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen, QTextLayout, QTextOption
 from PySide6.QtWidgets import (QAbstractItemView, QListView, QListWidget, QListWidgetItem, QMenu, QStyle,
                                QStyledItemDelegate, QStyleOptionViewItem)
@@ -202,3 +202,4 @@ class CardBoard(QListWidget):
         m.addSeparator()
         m.addAction(icons.icon("trash-2"), "Mover para a lixeira", lambda: self.trashRequested.emit(nid))
         m.exec(self.viewport().mapToGlobal(pos))
+        m.deleteLater()

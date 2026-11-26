@@ -3,17 +3,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import (QHBoxLayout, QLabel, QMenu, QScrollArea, QSizePolicy, QToolButton, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (QLabel, QMenu, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 from ...core.text import format_int, plural
-from ...core.timeline import format_date, sort_key
+from ...core.timeline import format_date
 from .. import icons
 from ..theme import theme
-from ..widgets import EmptyState, button, confirm
+from ..widgets import EmptyState, button
 from .entry_view import _header
+from ..widgets.common import exec_dialog
 
 AXIS_W = 118
 HEAD_H = 40
@@ -322,7 +322,7 @@ class TimelineView(QWidget):
         self.refresh()
         if ref[0] == "event":
             self.canvas.selected = ref[1]
-            QTimer.singleShot(0, lambda: self._scroll_to(ref[1]))
+            QTimer.singleShot(0, self, lambda: self._scroll_to(ref[1]))
 
     def _scroll_to(self, event_id: int) -> None:
         r = self.canvas.card_rect(event_id)
@@ -367,7 +367,6 @@ class TimelineView(QWidget):
                           f"{plural(len(visible), 'linha temporal', 'linhas temporais')}"
                           + (f" · {hidden} oculta(s)" if hidden else "")
                           + " · duplo clique numa coluna cria um acontecimento")
-        has = bool(events) or bool(visible and self.p.timeline.events())
         self.scroll.setVisible(bool(events))
         self.empty.setVisible(not events)
         if not events and self.p.timeline.events():
@@ -385,16 +384,16 @@ class TimelineView(QWidget):
                     timeline_id = t["id"]
                     break
         d = EventDialog(self, self.p, None, timeline_id, year, self.book_id)
-        if d.exec() and d.event_id:
+        if exec_dialog(d) and d.event_id:
             self.refresh()
             self.canvas.selected = d.event_id
             self.ws.inspector.show_for(("event", d.event_id))
-            QTimer.singleShot(0, lambda: self._scroll_to(d.event_id))
+            QTimer.singleShot(0, self, lambda: self._scroll_to(d.event_id))
 
     def edit_event(self, event_id: int) -> None:
         from ..dialogs.timeline_dialogs import EventDialog
         d = EventDialog(self, self.p, event_id)
-        if d.exec():
+        if exec_dialog(d):
             self.refresh()
             self.ws.inspector.show_for(("event", event_id))
 
@@ -411,6 +410,7 @@ class TimelineView(QWidget):
         m.addSeparator()
         m.addAction(icons.icon("trash-2"), "Mover para a lixeira", lambda: self.ws.trash_ref(("event", event_id)))
         m.exec(pos)
+        m.deleteLater()
 
     def _duplicate(self, event_id: int) -> None:
         ev = self.p.timeline.get(event_id)

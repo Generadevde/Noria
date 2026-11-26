@@ -9,6 +9,7 @@ from ...core.text import format_int, plural
 from .. import icons
 from ..theme import theme
 from ..widgets import PanelHeader, confirm, section_label
+from ..widgets.common import exec_dialog
 
 ROLE = Qt.ItemDataRole.UserRole
 
@@ -142,21 +143,21 @@ class TimelinePanel(QWidget):
 
     def new_timeline(self) -> None:
         from ..dialogs.timeline_dialogs import TimelineDialog
-        TimelineDialog(self, self.p).exec()
+        exec_dialog(TimelineDialog(self, self.p))
 
     def edit_timeline(self, tid: int) -> None:
         from ..dialogs.timeline_dialogs import TimelineDialog
-        TimelineDialog(self, self.p, tid).exec()
+        exec_dialog(TimelineDialog(self, self.p, tid))
 
     def new_era(self) -> None:
         from ..dialogs.timeline_dialogs import EraDialog
-        EraDialog(self, self.p).exec()
+        exec_dialog(EraDialog(self, self.p))
 
     def edit_era(self, era_id) -> None:
         if era_id is None:
             return
         from ..dialogs.timeline_dialogs import EraDialog
-        EraDialog(self, self.p, era_id).exec()
+        exec_dialog(EraDialog(self, self.p, era_id))
 
     def _tl_menu(self, pos) -> None:
         it = self.timelines.itemAt(pos)
@@ -170,6 +171,7 @@ class TimelinePanel(QWidget):
             m.addAction(icons.icon("trash-2"), "Mover para a lixeira", lambda: self._trash_timeline(tid))
         m.addAction(icons.icon("plus"), "Nova linha temporal", self.new_timeline)
         m.exec(self.timelines.viewport().mapToGlobal(pos))
+        m.deleteLater()
 
     def _trash_timeline(self, tid: int) -> None:
         t = self.p.timeline.get_timeline(tid)
@@ -188,6 +190,7 @@ class TimelinePanel(QWidget):
             m.addSeparator()
         m.addAction(icons.icon("plus"), "Nova era", self.new_era)
         m.exec(self.eras.viewport().mapToGlobal(pos))
+        m.deleteLater()
 
     def select_ref(self, ref, **_kw) -> None:
         pass

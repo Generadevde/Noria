@@ -8,6 +8,7 @@ from ... import __version__
 from .. import icons
 from ..widgets import button
 from .simple import text_dialog
+from ..widgets.common import exec_dialog
 
 SHORTCUTS = [
     ("Projeto", [("Ctrl+Shift+N", "Novo projeto"), ("Ctrl+O", "Abrir projeto"), ("Ctrl+W", "Fechar projeto"),
@@ -46,7 +47,7 @@ def show_shortcuts(parent) -> None:
 
 def show_guide(parent) -> None:
     from .tutorials import TutorialsDialog
-    TutorialsDialog(parent, parent).exec()
+    exec_dialog(TutorialsDialog(parent, parent))
 
 
 def show_about(parent) -> None:
@@ -81,4 +82,4 @@ def show_about(parent) -> None:
     row.addStretch(1)
     row.addWidget(button("Fechar", "primary", slot=d.accept))
     lay.addLayout(row)
-    d.exec()
+    exec_dialog(d)

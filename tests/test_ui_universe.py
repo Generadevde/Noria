@@ -60,6 +60,10 @@ def main(tmp_home, qapp):
     if w.project:
         w.close_project()
     w.close()
+    # destrói a janela de verdade (como o app faz ao sair) para não deixar widgets vivos entre testes
+    from PySide6.QtCore import QCoreApplication, QEvent
+    w.deleteLater()
+    QCoreApplication.sendPostedEvents(None, int(QEvent.Type.DeferredDelete))
 
 
 def type_into(editor, text):

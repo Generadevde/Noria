@@ -3,15 +3,15 @@ from __future__ import annotations
 
 import re
 
-from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtWidgets import (QDialog, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QToolButton,
-                               QVBoxLayout, QWidget)
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (QDialog, QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget)
 
 from ...core.notes import NOTE_TYPE_ICONS
 from ...core.text import human_datetime, plural
 from .. import icons
 from ..theme import theme
 from ..widgets import IconButton, clear_layout
+from ..widgets.common import exec_dialog
 
 LINK_RE = re.compile(r"\[\[([^\[\]\n|]+?)(?:\|[^\[\]\n]+?)?\]\]")
 
@@ -169,7 +169,7 @@ class HistoryBox(QWidget):
         from ..dialogs.simple import RevisionDialog
         self.ws.commit()
         d = RevisionDialog(self, self.ws.project, rev_id)
-        if d.exec() == QDialog.DialogCode.Accepted:
+        if exec_dialog(d) == QDialog.DialogCode.Accepted:
             res = self.ws.project.revisions.restore(rev_id)
             if res:
                 view = self.ws.current_view()

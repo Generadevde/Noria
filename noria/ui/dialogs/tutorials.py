@@ -276,6 +276,7 @@ class TourOverlay(QWidget):
         row.addWidget(self.next_btn)
         bl.addLayout(row)
         self._style()
+        theme.changed.connect(self._style)
         main.installEventFilter(self)
 
     def _style(self) -> None:
@@ -291,7 +292,7 @@ class TourOverlay(QWidget):
     def eventFilter(self, obj, ev) -> bool:  # noqa: N802
         if obj is self.main and ev.type() == QEvent.Type.Resize:
             self.setGeometry(self.main.rect())
-            QTimer.singleShot(0, self._place)
+            QTimer.singleShot(0, self, self._place)
         return False
 
     def _show_step(self) -> None:
@@ -307,7 +308,7 @@ class TourOverlay(QWidget):
         self.text.setText(step.text)
         self.prev_btn.setEnabled(self.index > 0)
         self.next_btn.setText("Concluir" if self.index == len(steps) - 1 else "Próximo")
-        QTimer.singleShot(60, self._place)
+        QTimer.singleShot(60, self, self._place)
         self.setFocus()
 
     def _target_rect(self) -> QRect | None:
@@ -458,7 +459,7 @@ class TutorialsDialog(QDialog):
     def _open(self, t: Tutorial) -> None:
         if self.main.project is not None:
             self.accept()
-            QTimer.singleShot(50, lambda: start_tour(self.main, t.key))
+            QTimer.singleShot(50, self.main, lambda: start_tour(self.main, t.key))
             return
         html = [f"<h2>{t.title}</h2>"]
         for i, s in enumerate(t.steps, start=1):

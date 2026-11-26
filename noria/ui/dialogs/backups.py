@@ -12,7 +12,7 @@ from ...core import backup as bk
 from ...core.config import Config
 from ...core.project import Project
 from ...core.text import human_datetime
-from ..widgets import button, confirm, error, info
+from ..widgets import button, confirm, error
 
 REASONS = {"auto": "automático", "abertura": "ao abrir", "fechamento": "ao fechar", "manual": "manual",
            "recuperacao": "após fechamento inesperado", "antes-de-restaurar": "antes de uma restauração",

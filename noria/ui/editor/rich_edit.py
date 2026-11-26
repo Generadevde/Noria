@@ -4,10 +4,9 @@ from __future__ import annotations
 import re
 from typing import Callable
 
-from PySide6.QtCore import QMimeData, QPoint, QRect, QRectF, QSize, QStringListModel, Qt, QTimer, Signal
-from PySide6.QtGui import (QColor, QFont, QKeyEvent, QKeySequence, QPainter, QPen, QSyntaxHighlighter,
-                           QTextBlockFormat, QTextCharFormat, QTextCursor, QTextDocument, QTextFormat,
-                           QTextListFormat)
+from PySide6.QtCore import QMimeData, QPoint, QRect, QStringListModel, Qt, QTimer, Signal
+from PySide6.QtGui import (QColor, QFont, QKeyEvent, QPainter, QPen, QSyntaxHighlighter, QTextBlockFormat,
+                           QTextCharFormat, QTextCursor, QTextDocument, QTextFormat, QTextListFormat)
 from PySide6.QtWidgets import QCompleter, QFrame, QTextEdit, QWidget
 
 from ..theme import theme
@@ -225,7 +224,7 @@ class RichEdit(QTextEdit):
     def _on_cursor_moved(self) -> None:
         self.formatChanged.emit()
         if self.typewriter and self.mode == "manuscript":
-            QTimer.singleShot(0, self.center_cursor)
+            QTimer.singleShot(0, self, self.center_cursor)
 
     def center_cursor(self) -> None:
         r = self.cursorRect()
@@ -777,7 +776,6 @@ class RichEdit(QTextEdit):
         self.formatChanged.emit()
 
     def set_font_family(self, family: str | None) -> None:
-        c = self.textCursor()
         if family:
             cf = QTextCharFormat()
             cf.setFontFamilies([family])

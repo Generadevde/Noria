@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QActionGroup, QColor, QTextCursor, QTextDocument, QTextListFormat
+from PySide6.QtGui import QActionGroup, QTextCursor, QTextDocument, QTextListFormat
 from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit, QMenu, QSizePolicy, QTextEdit, QToolBar,
                                QToolButton, QWidget, QWidgetAction)
 

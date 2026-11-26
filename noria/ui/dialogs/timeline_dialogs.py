@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
                                QLineEdit, QPlainTextEdit, QSpinBox, QToolButton, QVBoxLayout, QWidget)
 
 from ...core.project import Project
-from ...core.timeline import MONTH_NAMES, TIMELINE_COLORS, format_date
+from ...core.timeline import MONTH_NAMES, TIMELINE_COLORS
 from .. import icons
 from ..widgets import ColorSwatches, FlowLayout, clear_layout
 
@@ -139,7 +139,6 @@ class EventDialog(QDialog):
         self.desc.setPlaceholderText("O que aconteceu, consequências…")
         self.desc.setFixedHeight(90)
         lay.addWidget(self.desc)
-        chars = p.encyclopedia.category_by_key("characters")
         places = p.encyclopedia.category_by_key("places")
         people_types = {"entry"}
         place_types = {f"cat:{places['id']}"} if places else {"entry"}

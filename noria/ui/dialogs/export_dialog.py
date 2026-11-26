@@ -7,17 +7,17 @@ from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDoubleSpinBox,
                                QFileDialog, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
-                               QMessageBox, QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget)
+                               QMessageBox, QScrollArea, QToolButton, QVBoxLayout, QWidget)
 
 from ...core.manuscript import KIND_LABELS
 from ...core.text import safe_filename
 from ...export import FORMATS, ExportOptions, write
 from ...export.builders import build
 from ...export.model import PAGE_SIZES_MM
-from .. import icons
 from ..editor.textformat import SEPARATOR_CHOICES
 from ..fonts import available_editor_families
 from ..widgets import button, error
+from ..widgets.common import exec_dialog
 
 PRESETS = {
     "book": ("Livro impresso (14×21 cm)", dict(page_size="14x21 cm", margin_top=18, margin_bottom=20, margin_inner=20,
@@ -411,7 +411,7 @@ class ExportDialog(QDialog):
         open_file.setProperty("kind", "primary")
         open_dir = box.addButton("Abrir pasta", QMessageBox.ButtonRole.ActionRole)
         box.addButton("OK", QMessageBox.ButtonRole.RejectRole)
-        box.exec()
+        exec_dialog(box)
         if box.clickedButton() is open_file:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
         elif box.clickedButton() is open_dir:

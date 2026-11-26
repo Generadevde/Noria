@@ -6,7 +6,7 @@ from html import escape
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
-from ...core.search import KIND_GROUP_LABELS, KIND_ORDER
+from ...core.search import KIND_GROUP_LABELS
 from ...core.text import plural
 from .. import icons
 from ..theme import theme
@@ -106,6 +106,11 @@ class SearchPanel(QWidget):
         lay.addWidget(self.list, 1)
         self._timer = QTimer(self, singleShot=True, interval=250)
         self._timer.timeout.connect(self.run)
+        theme.changed.connect(self._retheme)
+
+    def _retheme(self) -> None:
+        if self.field.text().strip():
+            self._timer.start()
 
     def _chip(self, key: str) -> None:
         if key == "all":

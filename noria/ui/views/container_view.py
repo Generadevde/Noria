@@ -281,4 +281,4 @@ class ContainerView(QWidget):
                     self.title.setText(node["title"])
                 if node and not self.synopsis.hasFocus():
                     self.synopsis.set_value(node["synopsis"])
-            QTimer.singleShot(0, self.refresh)
+            QTimer.singleShot(0, self, self.refresh)

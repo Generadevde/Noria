@@ -1,7 +1,7 @@
 """Espaço de trabalho de um projeto aberto: atividades, painéis, área central e inspetor."""
 from __future__ import annotations
 
-from typing import Any, Callable
+from typing import Any
 
 from PySide6.QtCore import QEasingCurve, QObject, QPropertyAnimation, QSize, Qt, QTimer, Signal
 from PySide6.QtWidgets import (QButtonGroup, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QProgressBar, QSplitter,
@@ -13,7 +13,7 @@ from ..core.text import fold, format_int
 from . import icons
 from .editor.textformat import EditorStyle
 from .theme import theme
-from .widgets import IconButton, confirm, info
+from .widgets import confirm, info
 
 Ref = tuple
 
@@ -116,7 +116,10 @@ class BottomBar(QWidget):
         self._msg_timer = QTimer(self, singleShot=True, interval=5000)
         self._msg_timer.timeout.connect(lambda: self.message.setText(""))
         self.set_saved("saved")
-        theme.changed.connect(lambda: self.set_saved(self._state))
+        theme.changed.connect(self._retheme)
+
+    def _retheme(self) -> None:
+        self.set_saved(self._state)
 
     def set_saved(self, state: str, when: str = "") -> None:
         self._state = state
@@ -216,7 +219,7 @@ class Workspace(QWidget):
         self.bottom.set_zoom(self.zoom())
         self.refresh_goal()
         if self.project.unclean_shutdown:
-            QTimer.singleShot(400, lambda: self.bottom.show_message(
+            QTimer.singleShot(400, self, lambda: self.bottom.show_message(
                 "O NÓRIA não foi fechado corretamente da última vez. Seus textos foram recuperados.", 12000))
 
     # ---- layout ------------------------------------------------------------------
@@ -510,7 +513,7 @@ class Workspace(QWidget):
         self.open(("node", nid))
         panel = self.panels.get("manuscript")
         if panel is not None:
-            QTimer.singleShot(50, lambda: panel.select_ref(("node", nid), edit=kind in ("book", "part", "folder")))
+            QTimer.singleShot(50, self, lambda: panel.select_ref(("node", nid), edit=kind in ("book", "part", "folder")))
         return nid
 
     def smart_parent(self, kind: str) -> int | None:

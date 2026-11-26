@@ -4,10 +4,10 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QMarginsF, QPointF, QRectF, QSizeF, Qt
+from PySide6.QtCore import QMarginsF, QRectF, QSizeF, Qt
 from PySide6.QtGui import (QColor, QFont, QImage, QPageLayout, QPageSize, QPainter, QPdfWriter, QTextBlockFormat,
-                           QTextCharFormat, QTextCursor, QTextDocument, QTextFormat, QTextFrameFormat,
-                           QTextImageFormat, QTextLength, QTextListFormat, QTextOption, QTextTableFormat)
+                           QTextCharFormat, QTextCursor, QTextDocument, QTextFormat, QTextImageFormat,
+                           QTextLength, QTextTableFormat)
 
 from .model import Block, Document, ExportOptions
 

@@ -1,7 +1,7 @@
 """Painel direito: propriedades, informações, notas e referências do item aberto."""
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt, QTimer, QUrl
+from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
                                QProgressBar, QScrollArea, QSpinBox, QVBoxLayout, QWidget)
@@ -13,7 +13,7 @@ from ...core.timeline import format_date
 from .. import icons
 from ..theme import LABEL_COLORS, theme
 from ..widgets import (AutoTextEdit, Collapsible, ColorSwatches, ElidedLabel, IconButton, RoundedImage, button,
-                       clear_layout, confirm)
+                       clear_layout)
 from .boxes import (HistoryBox, InfoGrid, ItemRow, LinkedNotesBox, MentionsBox, RelationsBox, WikiLinksBox, _empty)
 
 
@@ -64,6 +64,9 @@ class Inspector(QWidget):
         self._refresh_timer = QTimer(self, singleShot=True, interval=80)
         self._refresh_timer.timeout.connect(self._refresh_boxes)
         self._pending: set[str] = set()
+        self._theme_timer = QTimer(self, singleShot=True, interval=0)
+        self._theme_timer.timeout.connect(self.refresh)
+        theme.changed.connect(self._theme_timer.start)
 
     # ---- montagem --------------------------------------------------------------------
     def _section(self, key: str, title: str, content: QWidget | None = None, default: bool = True) -> Collapsible:
@@ -135,7 +138,7 @@ class Inspector(QWidget):
             import traceback
             traceback.print_exc()
         self.lay.addStretch(1)
-        QTimer.singleShot(0, lambda: self.scroll.verticalScrollBar().setValue(scroll))
+        QTimer.singleShot(0, self, lambda: self.scroll.verticalScrollBar().setValue(scroll))
 
     # ---- itens do manuscrito ---------------------------------------------------------
     def _node(self, nid: int) -> None:
@@ -539,7 +542,7 @@ class Inspector(QWidget):
 
     def _full_refresh(self) -> None:
         if not self._editing():
-            QTimer.singleShot(0, self.refresh)
+            QTimer.singleShot(0, self, self.refresh)
 
     def _queue(self, *keys: str) -> None:
         self._pending.update(keys)

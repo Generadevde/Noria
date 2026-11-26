@@ -11,7 +11,6 @@ from ...core.project import GENRES, PROJECT_DEFAULTS
 from ..editor.rich_edit import RichEdit, make_document
 from ..editor.textformat import SEPARATOR_CHOICES, EditorStyle
 from ..fonts import all_families
-from ..theme import theme
 from ..widgets import RoundedImage, button, info, pick_color
 
 SAMPLE = ("<h2>Capítulo 1 — A biblioteca</h2>"

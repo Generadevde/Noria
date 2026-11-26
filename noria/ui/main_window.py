@@ -6,12 +6,11 @@ import traceback
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QSize, Qt, QTimer, QUrl
-from PySide6.QtGui import QAction, QActionGroup, QCloseEvent, QDesktopServices, QKeySequence
-from PySide6.QtWidgets import (QApplication, QFileDialog, QMainWindow, QMenu, QProgressDialog, QStackedWidget,
-                               QTextEdit)
+from PySide6.QtCore import QByteArray, Qt, QTimer, QUrl
+from PySide6.QtGui import QAction, QCloseEvent, QDesktopServices, QKeySequence
+from PySide6.QtWidgets import (QApplication, QFileDialog, QMainWindow, QProgressDialog, QStackedWidget)
 
-from .. import APP_NAME, __version__
+from .. import APP_NAME
 from ..core import backup as bk
 from ..core.config import Config
 from ..core.db import DatabaseError
@@ -21,6 +20,7 @@ from . import icons
 from .editor.rich_edit import RichEdit
 from .theme import theme
 from .widgets import confirm, error, info
+from .widgets.common import exec_dialog
 
 
 class MainWindow(QMainWindow):
@@ -300,7 +300,7 @@ class MainWindow(QMainWindow):
     def new_project(self) -> None:
         from .dialogs.new_project import NewProjectDialog
         d = NewProjectDialog(self, self.config)
-        if d.exec() != NewProjectDialog.DialogCode.Accepted:
+        if exec_dialog(d) != NewProjectDialog.DialogCode.Accepted:
             return
         values = d.values()
         if self.project and not self.close_project():
@@ -407,7 +407,7 @@ class MainWindow(QMainWindow):
         done = self.config.get("tutorials_done", {}) or {}
         if self.config.get("offer_tour", True) and not done.get("primeiros"):
             from .dialogs.tutorials import start_tour
-            QTimer.singleShot(700, lambda: start_tour(self, "primeiros") if self.ws else None)
+            QTimer.singleShot(700, self, lambda: start_tour(self, "primeiros") if self.ws else None)
 
     def _on_project_change(self, topic: str, data: dict) -> None:
         if topic not in ("settings",):
@@ -510,9 +510,11 @@ class MainWindow(QMainWindow):
             out = bk.export_archive(self.project, Path(path), progress=prog)
         except Exception as exc:
             dlg.close()
+            dlg.deleteLater()
             error(self, "Falha ao exportar", str(exc))
             return
         dlg.close()
+        dlg.deleteLater()
         self.config.set("last_export_dir", str(Path(path).parent))
         info(self, "Projeto exportado", f"Cópia completa salva em:\n{out}\n\nUse “Arquivo › Importar projeto” "
                                         "para abri-la em outro computador.")
@@ -560,7 +562,7 @@ class MainWindow(QMainWindow):
         from .dialogs.backups import BackupsDialog
         self.ws.commit()
         d = BackupsDialog(self, self.project, self.config)
-        d.exec()
+        exec_dialog(d)
         if d.restore_path:
             folder = self.project.folder
             if not self.close_project():
@@ -580,12 +582,12 @@ class MainWindow(QMainWindow):
             return
         from .dialogs.project_settings import ProjectSettingsDialog
         self.ws.commit()
-        ProjectSettingsDialog(self, self.ws).exec()
+        exec_dialog(ProjectSettingsDialog(self, self.ws))
         self.update_title()
 
     def preferences(self) -> None:
         from .dialogs.preferences import PreferencesDialog
-        PreferencesDialog(self, self.config).exec()
+        exec_dialog(PreferencesDialog(self, self.config))
         if self.ws:
             for v in self.ws.views.values():
                 t = getattr(v, "autosave", None)
@@ -601,12 +603,12 @@ class MainWindow(QMainWindow):
             ref = self.ws.current
         elif ref is None and self.ws.current[0] in ("timeline", "event"):
             ref = ("timeline", None)
-        ExportDialog(self, self.ws, ref).exec()
+        exec_dialog(ExportDialog(self, self.ws, ref))
 
     def integrity_dialog(self) -> None:
         from .dialogs.integrity import IntegrityDialog
         self.ws.commit()
-        IntegrityDialog(self, self.ws).exec()
+        exec_dialog(IntegrityDialog(self, self.ws))
 
     def rebuild_index(self) -> None:
         self.ws.commit()
@@ -626,7 +628,7 @@ class MainWindow(QMainWindow):
 
     def quick_open(self) -> None:
         from .dialogs.quick_open import QuickOpen
-        QuickOpen(self, self.ws).exec()
+        exec_dialog(QuickOpen(self, self.ws))
 
     def import_media(self) -> None:
         self.ws.show_panel("gallery")
@@ -642,7 +644,6 @@ class MainWindow(QMainWindow):
         self.config.set("theme", new)
         theme.apply(new)
         self.actions["dark"].setChecked(new == "dark")
-        self.start.refresh()
 
     def toggle_typewriter(self, checked: bool) -> None:
         self.config.set("typewriter", bool(checked))

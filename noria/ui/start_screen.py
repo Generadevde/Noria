@@ -1,20 +1,19 @@
 """Tela inicial: criar, abrir e importar projetos; projetos recentes."""
 from __future__ import annotations
 
-from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QPainter, QPixmap
-from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QMenu, QPushButton, QScrollArea,
-                               QSizePolicy, QVBoxLayout, QWidget)
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QMenu, QScrollArea, QVBoxLayout,
+                               QWidget)
 
 from .. import __version__
 from ..core.project import is_project_dir
 from ..core.text import format_int, human_datetime
 from . import icons
 from .theme import theme
-from .widgets import RoundedImage, button, clear_layout, section_label
+from .widgets import RoundedImage, button, clear_layout
 
 
 class ProjectCard(QFrame):
@@ -148,6 +147,7 @@ class StartScreen(QWidget):
         ml.addWidget(tips)
         root.addWidget(main_area, 1)
         self._cols = 0
+        theme.changed.connect(self.refresh)
         self.refresh()
 
     def refresh(self) -> None:
@@ -184,3 +184,4 @@ class StartScreen(QWidget):
         m.addAction(icons.icon("x"), "Remover da lista (não apaga o projeto)",
                     lambda: (self.main.config.remove_recent(path), self.refresh()))
         m.exec(card.mapToGlobal(pos))
+        m.deleteLater()

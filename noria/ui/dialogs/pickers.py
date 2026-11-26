@@ -8,11 +8,11 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFormLayout
 from ...core.manuscript import KIND_ICONS, KIND_LABELS
 from ...core.notes import NOTE_TYPE_ICONS
 from ...core.project import Project
-from ...core.relations import LABEL_PRESETS
 from ...core.text import fold
 from ...core.timeline import format_date
 from .. import icons
 from ..widgets import SearchField
+from ..widgets.common import exec_dialog
 
 TYPE_LABELS = {"entry": "Enciclopédia", "node": "Manuscrito", "event": "Cronologia", "note": "Notas"}
 
@@ -140,7 +140,7 @@ class PickDialog(QDialog):
     def pick(parent, p: Project, title: str, types: set[str] | None = None,
              exclude: set[tuple] | None = None) -> tuple | None:
         d = PickDialog(parent, p, title, types, exclude)
-        if d.exec() == QDialog.DialogCode.Accepted:
+        if exec_dialog(d) == QDialog.DialogCode.Accepted:
             return d.view.selected()
         return None
 
@@ -173,7 +173,7 @@ class MultiPickDialog(QDialog):
     @staticmethod
     def pick(parent, p: Project, title: str, types: set[str], checked: set[tuple], hint: str = "") -> list[tuple] | None:
         d = MultiPickDialog(parent, p, title, types, checked, hint)
-        if d.exec() == QDialog.DialogCode.Accepted:
+        if exec_dialog(d) == QDialog.DialogCode.Accepted:
             return d.view.checked()
         return None
 
@@ -235,7 +235,7 @@ class RelationDialog(QDialog):
     @staticmethod
     def create(parent, p: Project, src: tuple, src_title: str) -> int | None:
         d = RelationDialog(parent, p, src, src_title)
-        if d.exec() != QDialog.DialogCode.Accepted:
+        if exec_dialog(d) != QDialog.DialogCode.Accepted:
             return None
         r = d.result_relation()
         if not r:

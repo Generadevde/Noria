@@ -3,13 +3,14 @@ from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QMenu, QToolButton, QTreeWidget,
-                               QTreeWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QMenu, QToolButton, QTreeWidget, QTreeWidgetItem,
+                               QVBoxLayout, QWidget)
 
 from ...core.text import fold
 from .. import icons
 from ..theme import theme
-from ..widgets import PanelHeader, SearchField, confirm
+from ..widgets import PanelHeader, SearchField
+from ..widgets.common import exec_dialog
 
 ROLE = Qt.ItemDataRole.UserRole
 
@@ -213,13 +214,13 @@ class EncyclopediaPanel(QWidget):
     def new_category(self) -> None:
         from ..dialogs.category_dialog import CategoryDialog
         d = CategoryDialog(self, self.p)
-        if d.exec() and d.cat_id:
+        if exec_dialog(d) and d.cat_id:
             self.refresh()
             self.ws.open(("category", d.cat_id))
 
     def edit_category(self, cid: int) -> None:
         from ..dialogs.category_dialog import CategoryDialog
-        if CategoryDialog(self, self.p, cid).exec():
+        if exec_dialog(CategoryDialog(self, self.p, cid)):
             self.refresh()
             v = self.ws.current_view()
             if hasattr(v, "reload"):
@@ -231,6 +232,7 @@ class EncyclopediaPanel(QWidget):
         if item is None:
             m.addAction(icons.icon("folder-plus"), "Nova categoria…", self.new_category)
             m.exec(self.tree.viewport().mapToGlobal(pos))
+            m.deleteLater()
             return
         kind, rid = item.data(0, ROLE)
         if kind == "category":
@@ -256,6 +258,7 @@ class EncyclopediaPanel(QWidget):
             m.addSeparator()
             m.addAction(icons.icon("trash-2"), "Mover para a lixeira", lambda: self.ws.trash_ref(("entry", rid)))
         m.exec(self.tree.viewport().mapToGlobal(pos))
+        m.deleteLater()
 
     def _move_cat(self, cid: int, delta: int) -> None:
         cats = [c["id"] for c in self.p.encyclopedia.categories()]

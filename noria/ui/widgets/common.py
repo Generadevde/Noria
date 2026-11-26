@@ -3,23 +3,32 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import (QColor, QFontMetrics, QIcon, QPainter, QPainterPath, QPixmap, QResizeEvent,
-                           QTextOption)
-from PySide6.QtWidgets import (QAbstractButton, QColorDialog, QDialog, QDialogButtonBox, QFrame, QHBoxLayout,
-                               QInputDialog, QLabel, QLayout, QLayoutItem, QLineEdit, QMessageBox,
-                               QPlainTextEdit, QPushButton, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
-                               QWidgetItem)
+from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import (QColor, QFontMetrics, QPainter, QPainterPath, QPixmap, QResizeEvent, QTextOption)
+from PySide6.QtWidgets import (QColorDialog, QDialog, QFrame, QHBoxLayout, QInputDialog, QLabel,
+                               QLayout, QLayoutItem, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton,
+                               QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
 from .. import icons
 from ..theme import theme
 
 __all__ = [
+    "exec_dialog",
     "hline", "vline", "IconButton", "section_label", "Collapsible", "AutoTextEdit", "SearchField", "ColorSwatches",
     "EmptyState", "card", "FlowLayout", "chip", "RoundedImage", "Debouncer", "clear_layout", "confirm", "info",
     "error", "ask_text", "pick_color", "styled", "ElidedLabel", "button", "PanelHeader", "repolish",
 ]
 
+
+
+def exec_dialog(dlg) -> int:
+    """Abre um diálogo modal e o descarta depois de fechado (não acumula janelas escondidas na memória).
+
+    O descarte é adiado para o laço de eventos, então os valores do diálogo continuam legíveis logo após."""
+    try:
+        return dlg.exec()
+    finally:
+        dlg.deleteLater()
 
 def styled(widget: QWidget, **props) -> QWidget:
     for k, v in props.items():
@@ -278,7 +287,7 @@ class AutoTextEdit(QPlainTextEdit):
 
     def resizeEvent(self, e) -> None:  # noqa: N802
         super().resizeEvent(e)
-        QTimer.singleShot(0, self._fit)
+        QTimer.singleShot(0, self, self._fit)
 
 
 class SearchField(QLineEdit):
@@ -614,7 +623,7 @@ def confirm(parent: QWidget, title: str, text: str, ok_text: str = "Confirmar", 
     ok.setProperty("kind", "danger" if danger else "primary")
     cancel = box.addButton(cancel_text, QMessageBox.ButtonRole.RejectRole)
     box.setDefaultButton(cancel if danger else ok)
-    box.exec()
+    exec_dialog(box)
     return box.clickedButton() is ok
 
 
@@ -625,7 +634,7 @@ def info(parent: QWidget, title: str, text: str) -> None:
     box.setText(f"<b>{title}</b>")
     box.setInformativeText(text)
     box.addButton("OK", QMessageBox.ButtonRole.AcceptRole).setProperty("kind", "primary")
-    box.exec()
+    exec_dialog(box)
 
 
 def error(parent: QWidget, title: str, text: str) -> None:
@@ -635,7 +644,7 @@ def error(parent: QWidget, title: str, text: str) -> None:
     box.setText(f"<b>{title}</b>")
     box.setInformativeText(text)
     box.addButton("OK", QMessageBox.ButtonRole.AcceptRole)
-    box.exec()
+    exec_dialog(box)
 
 
 def ask_text(parent: QWidget, title: str, label: str, default: str = "") -> str | None:
@@ -646,7 +655,7 @@ def ask_text(parent: QWidget, title: str, label: str, default: str = "") -> str 
     dlg.setOkButtonText("OK")
     dlg.setCancelButtonText("Cancelar")
     dlg.resize(380, dlg.sizeHint().height())
-    if dlg.exec() == QDialog.DialogCode.Accepted:
+    if exec_dialog(dlg) == QDialog.DialogCode.Accepted:
         v = dlg.textValue().strip()
         return v or None
     return None

@@ -2,12 +2,12 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt, QTimer
-from PySide6.QtGui import QDropEvent, QKeySequence
+from PySide6.QtGui import QDropEvent
 from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLabel, QMenu, QToolButton,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from ...core.manuscript import (ALLOWED_CHILDREN, CONVERSIONS, KIND_ICONS, KIND_LABELS, NEW_LABELS,
-                                SECTION_ROOT_KINDS, STATUS_LABELS, STATUSES)
+                                STATUS_LABELS, STATUSES)
 from ...core.text import fold, format_int
 from .. import icons
 from ..theme import LABEL_COLORS, theme
@@ -118,7 +118,7 @@ class ManuscriptTree(QTreeWidget):
             return
         nid = dragged.data(0, ROLE_ID)
         parent_id, section, index = target
-        QTimer.singleShot(0, lambda: self.panel.move_node(nid, parent_id, section, index))
+        QTimer.singleShot(0, self, lambda: self.panel.move_node(nid, parent_id, section, index))
 
     def keyPressEvent(self, e) -> None:  # noqa: N802
         it = self.currentItem()
@@ -423,6 +423,7 @@ class ManuscriptPanel(QWidget):
                 m.addAction(icons.icon(KIND_ICONS[k]), NEW_LABELS[k],
                             lambda _=False, kk=k: ws.new_node(kk, None))
             m.exec(self.tree.viewport().mapToGlobal(pos))
+            m.deleteLater()
             return
         nid = item.data(0, ROLE_ID)
         kind = item.data(0, ROLE_KIND)
@@ -462,6 +463,7 @@ class ManuscriptPanel(QWidget):
         m.addSeparator()
         m.addAction(icons.icon("trash-2"), "Mover para a lixeira\tDel", lambda: ws.trash_ref(("node", nid)))
         m.exec(self.tree.viewport().mapToGlobal(pos))
+        m.deleteLater()
 
     def _duplicate(self, nid: int) -> None:
         self.ws.commit()

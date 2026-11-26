@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QKeySequence, QShortcut, QTextDocument
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
 
 from ...core.notes import NOTE_TYPE_LABELS
@@ -103,11 +103,11 @@ class NoteView(QWidget):
         self.crumbs.setText("Notas" + (f"  ›  {parent['title']}" if parent else ""))
         self._style()
         self._count()
-        QTimer.singleShot(0, self._sync_margins)
+        QTimer.singleShot(0, self, self._sync_margins)
         if new:
-            QTimer.singleShot(0, lambda: (self.title.setFocus(), self.title.selectAll()))
+            QTimer.singleShot(0, self, lambda: (self.title.setFocus(), self.title.selectAll()))
         else:
-            QTimer.singleShot(0, self.editor.setFocus)
+            QTimer.singleShot(0, self, self.editor.setFocus)
 
     def apply_editor_style(self) -> None:
         if self.note_id:
@@ -116,7 +116,7 @@ class NoteView(QWidget):
 
     def resizeEvent(self, e) -> None:  # noqa: N802
         super().resizeEvent(e)
-        QTimer.singleShot(0, self._sync_margins)
+        QTimer.singleShot(0, self, self._sync_margins)
 
     def _sync_margins(self) -> None:
         m = self.editor.viewportMargins()

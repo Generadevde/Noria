@@ -4,8 +4,8 @@ from __future__ import annotations
 from collections import OrderedDict
 from datetime import datetime
 
-from PySide6.QtCore import QEvent, QSize, Qt, QTimer
-from PySide6.QtGui import QKeySequence, QShortcut, QTextCursor, QTextDocument
+from PySide6.QtCore import QEvent, Qt, QTimer
+from PySide6.QtGui import QKeySequence, QShortcut, QTextDocument
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QLineEdit, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 from ...core.manuscript import KIND_LABELS
@@ -183,15 +183,15 @@ class DocumentView(QWidget):
         self.find_bar.set_editor(self.editor)
         self.update_counts()
         self._style_title_row()
-        QTimer.singleShot(0, self._sync_title_margins)
+        QTimer.singleShot(0, self, self._sync_title_margins)
         if focus_text:
             self.open_find(focus_text)
             self.find_bar.next()
         elif not node["title"].strip() or node["title"].startswith(KIND_LABELS.get(node["kind"], "§")) and \
                 not node["content"]:
-            QTimer.singleShot(0, self.editor.setFocus)
+            QTimer.singleShot(0, self, self.editor.setFocus)
         else:
-            QTimer.singleShot(0, self.editor.setFocus)
+            QTimer.singleShot(0, self, self.editor.setFocus)
         self.ws.bottom.set_saved("saved")
 
     def _update_crumbs(self) -> None:
@@ -353,7 +353,7 @@ class DocumentView(QWidget):
 
     def eventFilter(self, obj, ev) -> bool:  # noqa: N802
         if obj is self.editor and ev.type() == QEvent.Type.Resize:
-            QTimer.singleShot(0, self._sync_title_margins)
+            QTimer.singleShot(0, self, self._sync_title_margins)
         return super().eventFilter(obj, ev)
 
     def _sync_title_margins(self) -> None:
@@ -401,10 +401,10 @@ class DocumentView(QWidget):
         self.editor.typewriter = on and bool(self.ws.config.get("typewriter", False))
         self.editor._update_margins()
         self.update_counts()
-        QTimer.singleShot(50, self._sync_title_margins)
+        QTimer.singleShot(50, self, self._sync_title_margins)
         self.editor.setFocus()
         if self.editor.typewriter:
-            QTimer.singleShot(80, self.editor.center_cursor)
+            QTimer.singleShot(80, self, self.editor.center_cursor)
 
     # ---- eventos do projeto ---------------------------------------------------
     def on_project_event(self, topic: str, data: dict) -> None:
@@ -427,4 +427,4 @@ class DocumentView(QWidget):
             self.apply_editor_style()
             self._style_title_row()
         elif topic in ("entries", "entry", "categories"):
-            QTimer.singleShot(0, self.editor.rehighlight)
+            QTimer.singleShot(0, self, self.editor.rehighlight)

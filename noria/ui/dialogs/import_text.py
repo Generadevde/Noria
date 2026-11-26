@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QFil
 from ...core.text import html_to_plain
 from ..editor.textformat import clean_html, sanitize_document
 from ..widgets import button, error, info
+from ..widgets.common import exec_dialog
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 ODT_TEXT = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
@@ -142,7 +143,7 @@ def odt_to_html(path: Path) -> str:
         return "".join(parts)
 
     out = []
-    body = root.find(f"{{urn:oasis:names:tc:opendocument:xmlns:office:1.0}}body")
+    body = root.find("{urn:oasis:names:tc:opendocument:xmlns:office:1.0}body")
     for el in body.iter():
         if el.tag == f"{t}h":
             lvl = min(3, int(el.get(f"{t}outline-level", "1")))
@@ -274,7 +275,7 @@ def import_text_files(parent, ws) -> None:
     if not files:
         return
     dlg = ImportDialog(parent, ws, files)
-    if not dlg.exec():
+    if not exec_dialog(dlg):
         return
     kind, parent_id = dlg.target()
     m = ws.project.manuscript

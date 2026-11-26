@@ -1,14 +1,14 @@
 """Criar e editar categorias da enciclopédia (nome, ícone, cor e campos da ficha)."""
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QSize
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
-                               QListWidget, QListWidgetItem, QToolButton, QVBoxLayout, QWidget, QButtonGroup)
+                               QToolButton, QVBoxLayout, QWidget, QButtonGroup)
 
 from ...core.encyclopedia import CATEGORY_COLORS, CATEGORY_ICONS, field_slug
 from ...core.project import Project
 from .. import icons
-from ..widgets import ColorSwatches, IconButton, button, clear_layout
+from ..widgets import ColorSwatches, IconButton, button
 
 FIELD_TYPES = [("short", "Texto curto"), ("long", "Texto longo"), ("choice", "Lista de opções")]
 

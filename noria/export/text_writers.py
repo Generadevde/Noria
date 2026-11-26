@@ -5,7 +5,7 @@ import os
 import re
 from pathlib import Path
 
-from .model import Block, Document, ExportOptions, Run
+from .model import Document, ExportOptions, Run
 
 
 def _atomic_write(path: Path, text: str) -> None:

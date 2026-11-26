@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QLabel, QListWidget, QListWidgetItem, QPlainTextEdit,
-                               QTextBrowser, QVBoxLayout, QHBoxLayout)
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QLabel, QListWidget, QListWidgetItem, QTextBrowser,
+                               QVBoxLayout)
 
 from ...core.project import Project
 from ...core.text import human_datetime, plural
 from .. import icons
+from ..widgets.common import exec_dialog
 
 
 def _buttons(dlg: QDialog, ok: str = "OK", cancel: str | None = "Cancelar", danger: bool = False) -> QDialogButtonBox:
@@ -44,7 +45,7 @@ def choose_category(parent, p: Project, text: str) -> int | None:
     lst.itemDoubleClicked.connect(lambda _i: dlg.accept())
     lay.addWidget(lst, 1)
     lay.addWidget(_buttons(dlg, "Criar registro"))
-    if dlg.exec() == QDialog.DialogCode.Accepted and lst.currentItem():
+    if exec_dialog(dlg) == QDialog.DialogCode.Accepted and lst.currentItem():
         return lst.currentItem().data(Qt.ItemDataRole.UserRole)
     return None
 
@@ -91,4 +92,4 @@ def text_dialog(parent, title: str, text: str) -> None:
     view.setHtml(text)
     lay.addWidget(view, 1)
     lay.addWidget(_buttons(dlg, "Fechar", None))
-    dlg.exec()
+    exec_dialog(dlg)

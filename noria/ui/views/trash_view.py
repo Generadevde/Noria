@@ -2,12 +2,10 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt, QTimer
-from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QLabel, QListWidget, QListWidgetItem, QVBoxLayout, QWidget)
 
 from ...core.text import human_datetime, plural
 from .. import icons
-from ..theme import theme
 from ..widgets import EmptyState, button, confirm
 from .entry_view import _header
 
