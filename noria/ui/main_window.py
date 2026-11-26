@@ -418,13 +418,16 @@ class MainWindow(QMainWindow):
         if not p:
             return
         info_ = p.info()
-        cover = None
+        cover = ident = None
         if info_["cover_id"]:
             t = p.media.thumb_path(info_["cover_id"])
             cover = str(t) if t else None
+        if info_["image_id"]:
+            t = p.media.thumb_path(info_["image_id"])
+            ident = str(t) if t else None
         self.config.add_recent({"path": str(p.folder), "name": info_["name"], "genre": info_["genre"],
                                 "opened_at": datetime.now().isoformat(timespec="seconds"),
-                                "words": p.manuscript.total_words(), "cover": cover})
+                                "words": p.manuscript.total_words(), "cover": cover, "ident": ident})
 
     def close_project_action(self) -> None:
         self.close_project()
@@ -596,6 +599,8 @@ class MainWindow(QMainWindow):
         self.ws.commit()
         if ref is None and self.ws.current[0] in ("node", "entry", "category"):
             ref = self.ws.current
+        elif ref is None and self.ws.current[0] in ("timeline", "event"):
+            ref = ("timeline", None)
         ExportDialog(self, self.ws, ref).exec()
 
     def integrity_dialog(self) -> None:

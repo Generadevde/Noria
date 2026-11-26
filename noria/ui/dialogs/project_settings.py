@@ -121,6 +121,18 @@ class ProjectSettingsDialog(QDialog):
         col.addWidget(self.cover)
         col.addWidget(button("Escolher capa…", "ghost", "image", self._choose_cover))
         col.addWidget(button("Remover capa", "link", slot=self._remove_cover))
+        col.addSpacing(14)
+        lab = QLabel("Imagem de identificação")
+        lab.setProperty("role", "section")
+        col.addWidget(lab)
+        self.ident = RoundedImage(72, 72, 36, "feather", circle=True)
+        self.ident_id = info_["image_id"]
+        ident = self.p.media.get(self.ident_id) if self.ident_id else None
+        self.ident.set_path(self.p.media.thumb_path(ident) if ident else None)
+        self.ident.setToolTip("Ícone do projeto (aparece na tela inicial e na visão geral)")
+        self.ident.clicked.connect(self._choose_ident)
+        col.addWidget(self.ident)
+        col.addWidget(button("Remover", "link", slot=self._remove_ident))
         col.addStretch(1)
         lay.addLayout(col)
         form = QFormLayout()
@@ -157,6 +169,19 @@ class ProjectSettingsDialog(QDialog):
     def _remove_cover(self) -> None:
         self.cover_id = None
         self.cover.set_path(None)
+
+    def _choose_ident(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, "Imagem de identificação", "",
+                                              "Imagens (*.png *.jpg *.jpeg *.webp *.bmp)")
+        if not path:
+            return
+        mid, _new = self.p.media.import_file(path, category="Capas", title="Imagem do projeto")
+        self.ident_id = mid
+        self.ident.set_path(self.p.media.thumb_path(mid))
+
+    def _remove_ident(self) -> None:
+        self.ident_id = None
+        self.ident.set_path(None)
 
     # ---- editor --------------------------------------------------------------------
     def _editor_tab(self) -> QWidget:
@@ -360,7 +385,7 @@ class ProjectSettingsDialog(QDialog):
         p = self.p
         name = self.name.text().strip() or p.name
         p.update_info(name=name, genre=self.genre.currentText().strip(), description=self.desc.toPlainText().strip(),
-                      cover_id=self.cover_id or "")
+                      cover_id=self.cover_id or "", image_id=self.ident_id or "")
         p.set_setting("author", self.author.text().strip())
         p.set_setting("daily_goal", self.daily.value())
         p.set_setting("project_goal", self.total.value())

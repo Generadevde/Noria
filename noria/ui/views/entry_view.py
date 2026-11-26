@@ -221,6 +221,17 @@ class EntryView(QWidget):
         lay.addLayout(self.long_box)
 
         lay.addSpacing(8)
+        rel_row = QHBoxLayout()
+        rel_row.addWidget(section_label("Relações"))
+        rel_row.addStretch(1)
+        add_rel = button("Nova relação", "link")
+        add_rel.clicked.connect(lambda: self.relations.add() if self.relations else None)
+        rel_row.addWidget(add_rel)
+        lay.addLayout(rel_row)
+        self.rel_host = QVBoxLayout()
+        lay.addLayout(self.rel_host)
+        self.relations = None
+        lay.addSpacing(8)
         lay.addWidget(section_label("Imagens"))
         self.media = MediaStrip(ws)
         lay.addWidget(self.media)
@@ -273,14 +284,16 @@ class EntryView(QWidget):
         self._build_fields(cat, e)
         self._load_books()
         self.media.set_ref(("entry", self.entry_id))
+        self._load_relations(e)
         st = EditorStyle.from_settings({**self.p.setting("editor"), "indent": 0, "line_height": 150,
                                         "paragraph_spacing": 6, "align": "left"}, self.p.setting("separator"))
         st.size = max(10.5, st.size - 1.5)
         doc = make_document(e["content"], st, self, self.ws.link_exists)
         previous = self.editor.document()
+        ours = previous is not None and previous is not doc and previous.parent() is self
         self.editor.set_style(st)
         self.editor.set_doc(doc)
-        if previous is not None and previous is not doc and previous.parent() is self:
+        if ours:
             previous.deleteLater()
         self._dirty = False
         self.meta.setText(f"Criado {human_datetime(e['created_at'])} · modificado {human_datetime(e['updated_at'])}")
@@ -352,6 +365,15 @@ class EntryView(QWidget):
             self.long_box.addWidget(lab)
             self.long_box.addWidget(w)
         self.fields_title.setVisible(bool(cat["fields"]) or bool(orphans))
+
+    def _load_relations(self, e: dict | None = None) -> None:
+        from ..inspector.boxes import RelationsBox
+        e = e or self.p.encyclopedia.get(self.entry_id)
+        clear_layout(self.rel_host)
+        if not e:
+            return
+        self.relations = RelationsBox(self.ws, ("entry", self.entry_id), e["name"])
+        self.rel_host.addWidget(self.relations)
 
     def _load_books(self) -> None:
         clear_layout(self.books_flow)
@@ -510,6 +532,8 @@ class EntryView(QWidget):
             QTimer.singleShot(0, self.reload)
         elif topic == "relations":
             self._load_books()
+            if self.relations is not None:
+                QTimer.singleShot(0, self.relations.refresh)
 
 
 # ---- página da categoria ----------------------------------------------------------
@@ -580,9 +604,9 @@ class EntryCardDelegate(QStyledItemDelegate):
         p.setPen(theme.color("text2"))
         text = info.get("summary") or ""
         rect = QRectF(x, y, r.width() - 24, r.bottom() - y - 8)
-        p.drawText(rect, Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop,
-                   fms.elidedText(text, Qt.TextElideMode.ElideRight, int(rect.width() * max(1, rect.height() //
-                                                                                         fms.lineSpacing()) - 20)))
+        if text:
+            from ..widgets.cardboard import CardDelegate
+            CardDelegate._draw_wrapped(p, text, rect, small)
         p.restore()
 
 

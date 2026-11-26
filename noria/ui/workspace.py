@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
-from PySide6.QtWidgets import (QButtonGroup, QHBoxLayout, QLabel, QProgressBar, QSplitter, QStackedWidget,
-                               QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtCore import QEasingCurve, QObject, QPropertyAnimation, QSize, Qt, QTimer, Signal
+from PySide6.QtWidgets import (QButtonGroup, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QProgressBar, QSplitter,
+                               QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 from ..core.config import Config
 from ..core.project import Project
@@ -26,6 +26,10 @@ ACTIVITIES = [
     ("gallery", "images", "Galeria de imagens e arquivos"),
     ("search", "search", "Pesquisa no projeto (Ctrl+Shift+F)"),
 ]
+
+
+def name_of_view(v: QWidget) -> str:
+    return v.__class__.__name__.replace("View", "").lower()
 
 
 class ProjectBridge(QObject):
@@ -373,8 +377,13 @@ class Workspace(QWidget):
         else:
             v = self.view("overview")
             ref = ("overview",)
+        if name_of_view(v) != "document":
+            self.bottom.set_counts("")
         v.load(ref, **kw)
+        changed = self.center.currentWidget() is not v or tuple(self.current) != ref
         self.center.setCurrentWidget(v)
+        if changed and not self.focus_mode:
+            self._fade_in(v)
         self.current = ref
         self.inspector.show_for(ref)
         if push:
@@ -395,6 +404,21 @@ class Workspace(QWidget):
             self.activity.set_current("overview")
         self.refChanged.emit(ref)
         self.main.update_actions()
+
+    def _fade_in(self, w: QWidget) -> None:
+        """Transição discreta ao trocar de tela."""
+        if w.graphicsEffect() is not None:
+            return
+        eff = QGraphicsOpacityEffect(w)
+        eff.setOpacity(0.4)
+        w.setGraphicsEffect(eff)
+        anim = QPropertyAnimation(eff, b"opacity", w)
+        anim.setDuration(130)
+        anim.setStartValue(0.4)
+        anim.setEndValue(1.0)
+        anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        anim.finished.connect(lambda: w.setGraphicsEffect(None))
+        anim.start(QPropertyAnimation.DeletionPolicy.DeleteWhenStopped)
 
     def back(self) -> None:
         if self.hpos > 0:

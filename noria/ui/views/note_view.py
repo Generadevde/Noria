@@ -91,9 +91,10 @@ class NoteView(QWidget):
         st = self._style_obj()
         doc = make_document(n["content"], st, self, self.ws.link_exists)
         previous = self.editor.document()
+        ours = previous is not None and previous is not doc and previous.parent() is self
         self.editor.set_style(st)
         self.editor.set_doc(doc)
-        if previous is not None and previous is not doc and previous.parent() is self:
+        if ours:
             previous.deleteLater()
         self._dirty = False
         self.title.setText(n["title"])

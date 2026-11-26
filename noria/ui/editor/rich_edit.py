@@ -137,7 +137,8 @@ class RichEdit(QTextEdit):
         return document_plain(self.document())
 
     def _on_text_changed(self) -> None:
-        if not self._loading:
+        # só conta como edição o que altera o documento de verdade (o realce de [[links]] não conta)
+        if not self._loading and self.document().isModified():
             self.contentEdited.emit()
 
     def _theme_changed(self) -> None:

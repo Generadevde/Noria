@@ -1,0 +1,120 @@
+# Manual do NÓRIA
+
+> Dica: dentro do programa, **Ajuda › Tutoriais** (F1) tem tours guiados que mostram cada parte na tela.
+
+## 1. Projetos
+
+- **Novo projeto** (Ctrl+Shift+N): nome, gênero, autor, descrição e onde salvar. Dá para começar com um livro,
+  uma série de três livros, uma pasta de contos ou em branco.
+- **Abrir projeto** (Ctrl+O): escolha a pasta do projeto. Os projetos recentes aparecem na tela inicial.
+- **Visão geral** (Ctrl+1): capa (clique para trocar), imagem de identificação, nome, gênero e descrição editáveis,
+  estatísticas, gráfico de escrita dos últimos 14 dias, metas e itens editados recentemente.
+- **Configurações do projeto** (Ctrl+,): dados, capa, imagem de identificação, aparência do editor e metas.
+
+## 2. Escrevendo
+
+- Clique num capítulo, cena, rascunho ou texto na árvore e escreva. O NÓRIA salva sozinho a cada pausa;
+  a bolinha na barra inferior fica verde quando tudo está gravado.
+- **Formatação**: barra no topo do texto ou menu *Formatar*. Estilos de parágrafo (normal, títulos 1–3, citação),
+  listas com marcadores, numeradas e de tarefas (clique na caixinha para marcar), alinhamento, recuo,
+  fonte e tamanho do trecho, cor e realce, limpar formatação.
+- **Separador de cena** (Ctrl+Shift+Enter): insere `* * *` (ou o símbolo escolhido nas configurações) centralizado.
+  Na exportação ele vira a quebra de cena do livro.
+- `--` vira travessão (—) e as aspas viram tipográficas (“ ” ’). Dá para desligar em *Configurações › Editor*.
+- **Colar** traz só a formatação literária (negrito, itálico, títulos, listas). *Colar sem formatação*: Ctrl+Shift+V.
+- **Localizar/substituir**: Ctrl+F / Ctrl+H.
+- **Modo foco**: F11 (Esc sai). Em *Ver* liga a rolagem de máquina de escrever.
+- **Zoom**: Ctrl+roda do mouse, Ctrl+= e Ctrl+-; Ctrl+0 volta a 100%.
+
+### Metas
+- Meta de um capítulo, parte ou livro: painel direito › Propriedades › Meta.
+- Meta diária e do projeto (com prazo): Configurações do projeto › Metas, ou o painel direito na Visão geral.
+
+### Histórico de versões
+- Versões automáticas a cada 10 minutos de trabalho e ao fechar o projeto; **Ctrl+S** guarda uma na hora.
+- Se você apagar boa parte de um texto de uma vez, a versão anterior é guardada antes, automaticamente.
+- Painel direito › *Histórico de versões*: clique numa versão para ver e, se quiser, **restaurar**
+  (o texto atual é guardado antes).
+
+## 3. Organizando o manuscrito
+
+- Estrutura: **Livro › Parte › Capítulo › Cena**. Capítulos podem ficar direto no livro, sem partes.
+  Capítulos têm texto próprio e podem ter cenas.
+- **Rascunhos e textos**: ficam fora dos livros, em pastas. Use *Converter em* (botão direito) para transformar um
+  rascunho em capítulo ou cena.
+- **Arraste** itens na árvore para reorganizar (o programa só deixa soltar onde faz sentido). Ctrl+↑/↓ também move.
+- Botão direito: criar dentro/abaixo, renomear (F2), duplicar, estado, etiqueta de cor, converter, exportar, lixeira.
+- Ao abrir um livro, parte ou pasta: dados, estatísticas, sinopse e **quadro de cartões** do conteúdo
+  (arraste os cartões para reordenar). Num capítulo com cenas, o botão **Quadro de cenas** faz o mesmo.
+- **Importar texto** (Arquivo): .docx, .odt, .md, .txt ou .html como rascunhos, capítulos de um livro ou cenas de
+  um capítulo. Com “dividir pelos títulos”, um arquivo com vários capítulos vira vários itens.
+
+## 4. Enciclopédia
+
+- Categorias padrão: Personagens, Locais, Raças e espécies, Organizações, Objetos e artefatos, Sistemas e conceitos.
+- **Nova categoria** (botão + › Nova categoria personalizada): nome, ícone, cor e campos (texto curto, texto longo
+  ou lista de opções). *Editar categoria* muda os campos depois; remover um campo não apaga o que já foi escrito.
+- Ficha: imagem principal, nome, apelidos (servem para [[links]] e pesquisa), descrição curta, campos,
+  **Aparece em** (livros), relações, imagens e anotações livres.
+- Personagens têm **Importância** (Principal, Secundário, Figurante). Principais aparecem com estrela e no topo.
+- O seletor no topo do painel filtra a enciclopédia por livro.
+
+## 5. Relações e referências
+
+- **Relações**: na ficha ou no painel direito de qualquer item, *Nova relação*: escolha a relação (ou escreva) e o
+  outro item. Ela aparece nos dois lados. O × remove.
+- **Referências no texto**: escreva `[[Nome]]` (ou `[[Nome|texto exibido]]`). Ao digitar `[[` aparece a lista de
+  nomes. Ctrl+clique abre o registro; se não existir, o NÓRIA oferece criá-lo. O painel direito mostra
+  *Citados no texto* e, nas fichas, *Mencionado em*. Na exportação os colchetes somem.
+
+## 6. Cronologia
+
+- Painel esquerdo: escopo (**universo** ou **um livro**), filtro por categoria, linhas temporais visíveis e eras.
+- **Linhas temporais**: crie quantas quiser (o império, a corrupção, cada livro…). Uma linha pode pertencer a um
+  livro; a cronologia de um livro mostra as linhas dele e os acontecimentos marcados com aquele livro.
+- **Eras**: nome, ano inicial e final (ou “em curso”), cor; valem para todas as linhas ou uma só.
+- **Acontecimentos**: título, linha, ano (pode ser negativo), mês e dia opcionais, data por extenso, categoria,
+  cor, descrição, personagens, locais e livros. Duplo clique edita; duplo clique numa coluna vazia cria.
+
+## 7. Notas
+
+- Tipos: anotação, ideia, pesquisa, referência, inspiração, rascunho e lista de tarefas.
+- Pastas (arraste para organizar), fixar no topo, vincular a capítulos, personagens, locais e eventos.
+
+## 8. Pesquisa
+
+- **Pesquisa global** (Ctrl+Shift+F): ignora acentos e maiúsculas; aspas para frase exata; filtros por tipo.
+  Clicar num resultado de texto abre já com a palavra destacada.
+- **Ir para…** (Ctrl+K): abre qualquer item digitando parte do nome.
+
+## 9. Galeria
+
+- Importe imagens e documentos (ou arraste arquivos para a galeria). O mesmo arquivo nunca é copiado duas vezes.
+- Categorias, filtro “sem associação”, busca, tamanho das miniaturas.
+- Clique numa imagem: título, descrição, categoria, associar a registros, usar como capa, abrir, salvar cópia.
+
+## 10. Segurança
+
+- **Salvamento automático** em SQLite com gravação segura (WAL + sincronização completa).
+- **Backups automáticos** do banco ao abrir (se o último tiver mais de 6 h), a cada 30 minutos de trabalho e ao
+  fechar; os 30 mais recentes ficam em `backups/`. *Arquivo › Backups e restauração* restaura qualquer um.
+- **Cópias completas externas** (textos + imagens): defina uma pasta em *Ferramentas › Preferências*.
+- **Fechamento inesperado**: na próxima abertura o NÓRIA faz um backup de segurança, verifica o projeto e avisa.
+- **Verificar integridade** (Ferramentas): confere banco, hierarquia, relações, arquivos de mídia e índice de
+  pesquisa; *Reparar* faz backup antes.
+- **Lixeira**: tudo o que é excluído pode ser restaurado até você esvaziá-la.
+- **Exportar/Importar projeto completo** (.zip) para levar a outro computador.
+
+## 11. Exportação
+
+*Arquivo › Exportar* (Ctrl+Shift+E):
+
+- **O quê**: capítulo, parte, livro, projeto inteiro (com apêndices de enciclopédia e cronologia), uma ficha,
+  uma categoria, a enciclopédia ou a cronologia (do universo ou de um livro).
+- **Formatos**: Word (DOCX), PDF, EPUB, TXT e Markdown.
+- **Opções**: tamanho da página (A4, A5, 14×21 cm, 16×23 cm, 6×9 pol.…), margens (espelhadas para impressão),
+  fonte, tamanho, entrelinha, recuo, espaço entre parágrafos, justificar, folha de rosto, sumário, capítulos em
+  página nova, numeração de capítulos e páginas, títulos das cenas, sinopses, fonte incorporada no EPUB.
+- **Modelos rápidos**: livro impresso 14×21, manuscrito para editora (A4, Courier Prime, espaço 1,75),
+  leitura em tela, clássico.
+- Itens marcados como “não incluir na exportação” ficam de fora.

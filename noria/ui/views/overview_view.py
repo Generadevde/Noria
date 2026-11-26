@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date
 
 from PySide6.QtCore import QRectF, QSize, Qt, QTimer
-from PySide6.QtGui import QPainter
+from PySide6.QtGui import QPainter, QPen
 from PySide6.QtWidgets import (QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                                QProgressBar, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
@@ -39,17 +39,19 @@ class DaysChart(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
         n = len(self.data)
-        top_pad, bottom_pad = 14, 22
+        top_pad, bottom_pad = 16, 22
+        label_w = 70 if self.goal else 0
         peak = max([v for _, v in self.data] + [self.goal, 1])
-        bw = w / n
+        bw = (w - label_w) / n
         if self.goal:
             gy = top_pad + (h - top_pad - bottom_pad) * (1 - self.goal / peak)
-            pen = p.pen()
             col = theme.color("muted")
             col.setAlphaF(0.6)
-            p.setPen(col)
-            p.drawLine(0, int(gy), w, int(gy))
-            p.drawText(QRectF(0, gy - 14, w, 12), Qt.AlignmentFlag.AlignRight, f"meta {format_int(self.goal)}")
+            p.setPen(QPen(col, 1, Qt.PenStyle.DashLine))
+            p.drawLine(0, int(gy), int(w - label_w + 4), int(gy))
+            p.setPen(theme.color("muted"))
+            p.drawText(QRectF(w - label_w + 8, gy - 8, label_w - 8, 16), Qt.AlignmentFlag.AlignLeft |
+                       Qt.AlignmentFlag.AlignVCenter, f"meta {format_int(self.goal)}")
         today = date.today().isoformat()
         for i, (day, v) in enumerate(self.data):
             bh = (h - top_pad - bottom_pad) * (v / peak) if peak else 0
@@ -99,6 +101,11 @@ class OverviewView(QWidget):
         top.addWidget(self.cover, 0, Qt.AlignmentFlag.AlignTop)
         info = QVBoxLayout()
         info.setSpacing(6)
+        genre_row = QHBoxLayout()
+        self.ident = RoundedImage(30, 30, 15, "feather", circle=True)
+        self.ident.setToolTip("Imagem de identificação do projeto (clique para trocar)")
+        self.ident.clicked.connect(self._choose_ident)
+        genre_row.addWidget(self.ident)
         self.genre = QComboBox()
         self.genre.setEditable(True)
         self.genre.setProperty("kind", "flat")
@@ -107,7 +114,9 @@ class OverviewView(QWidget):
         self.genre.setFixedWidth(200)
         self.genre.lineEdit().editingFinished.connect(self._save_genre)
         self.genre.activated.connect(lambda _i: self._save_genre())
-        info.addWidget(self.genre)
+        genre_row.addWidget(self.genre)
+        genre_row.addStretch(1)
+        info.addLayout(genre_row)
         self.name = QLineEdit()
         self.name.setProperty("kind", "title")
         self.name.setPlaceholderText("Nome do projeto")
@@ -193,6 +202,8 @@ class OverviewView(QWidget):
             self.desc.set_value(info["description"])
         cover = p.media.get(info["cover_id"]) if info["cover_id"] else None
         self.cover.set_path(p.media.thumb_path(cover) if cover else None)
+        ident = p.media.get(info["image_id"]) if info["image_id"] else None
+        self.ident.set_path(p.media.thumb_path(ident) if ident else None)
         ov = p.overview()
         clear_layout(self.stats_grid)
         stats = [("Palavras nos livros", ov["words"], "book-open"), ("Livros", ov["books"], "library"),
@@ -288,6 +299,15 @@ class OverviewView(QWidget):
             self.ws.bottom.show_message(f"Não foi possível importar a imagem: {exc}")
             return
         self.p.update_info(cover_id=mid)
+        self.refresh()
+
+    def _choose_ident(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, "Imagem de identificação", "",
+                                              "Imagens (*.png *.jpg *.jpeg *.webp *.bmp *.gif)")
+        if not path:
+            return
+        mid, _new = self.p.media.import_file(path, category="Capas", title="Imagem do projeto")
+        self.p.update_info(image_id=mid)
         self.refresh()
 
     def _quick(self, kind: str) -> None:

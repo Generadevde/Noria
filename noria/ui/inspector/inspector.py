@@ -259,7 +259,11 @@ class Inspector(QWidget):
             return
         cat = p.encyclopedia.category(e["category_id"]) or {"name": "", "icon": "user", "color": ""}
         self._set_head(cat["icon"], e["name"], cat["name"], cat["color"] or None)
-        self._linked_sections(("entry", eid), e["name"])
+        notes = LinkedNotesBox(self.ws, ("entry", eid))
+        self.boxes["notes"] = notes
+        sec = self._section("linked_notes", "Notas vinculadas", notes)
+        sec.add_action("link", "Vincular nota existente", notes.link_existing)
+        sec.add_action("plus", "Nova nota vinculada", notes.new_note)
         men = MentionsBox(self.ws, eid)
         self.boxes["mentions"] = men
         self._section("mentions", "Mencionado em", men)

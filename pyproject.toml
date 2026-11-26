@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "noria"
+version = "1.0.0"
+description = "NÓRIA — estúdio de escrita e criação literária"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["PySide6-Essentials>=6.5"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "python-docx>=1.0", "pypdf>=4"]
+
+[project.scripts]
+noria = "noria.main:main"
+
+[tool.setuptools.packages.find]
+include = ["noria*"]
+
+[tool.setuptools.package-data]
+noria = ["resources/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

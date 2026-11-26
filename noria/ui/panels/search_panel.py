@@ -52,6 +52,7 @@ class ResultWidget(QWidget):
             sn.setWordWrap(True)
             sn.setStyleSheet(f"color: {theme['text2']}; font-size: 8.5pt;")
             col.addWidget(sn)
+        col.addStretch(1)
         lay.addLayout(col, 1)
 
 
