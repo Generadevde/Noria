@@ -5,6 +5,7 @@ import json
 import re
 from typing import TYPE_CHECKING, Any
 
+from .relations import ENTRY_BOOK_LABEL
 from .text import fold, html_to_plain, now_iso
 
 if TYPE_CHECKING:
@@ -13,8 +14,9 @@ if TYPE_CHECKING:
 # campos: (chave, rótulo, tipo) — tipo: short | long | choice:op1|op2
 BUILTIN_CATEGORIES: list[tuple[str, str, str, str, list[tuple[str, str, str]]]] = [
     ("characters", "Personagens", "users", "#d9a35b", [
+        ("importance", "Importância", "choice:Principal|Secundário|Figurante"),
+        ("role", "Papel na história", "choice:Protagonista|Antagonista|Mentor|Aliado|Rival|Interesse amoroso|Outro"),
         ("age", "Idade", "short"),
-        ("role", "Papel na história", "choice:Protagonista|Antagonista|Coadjuvante|Mentor|Aliado|Rival|Figurante"),
         ("appearance", "Aparência", "long"),
         ("personality", "Personalidade", "long"),
         ("history", "História", "long"),
@@ -185,21 +187,42 @@ class Encyclopedia:
             d["fields"] = {}
         return d
 
-    def entries(self, category_id: int | None = None, active_only: bool = True) -> list[dict[str, Any]]:
-        sql = ("SELECT e.id, e.category_id, e.name, e.aliases, e.summary, e.image_id, e.updated_at, e.tags "
-               "FROM entries e JOIN categories c ON c.id = e.category_id")
+    def entries(self, category_id: int | None = None, active_only: bool = True,
+                book_id: int | None = None) -> list[dict[str, Any]]:
+        sql = ("SELECT e.id, e.category_id, e.name, e.aliases, e.summary, e.image_id, e.updated_at, e.tags, "
+               "e.fields FROM entries e JOIN categories c ON c.id = e.category_id")
         where, params = [], []
         if active_only:
             where.append("e.trashed_at IS NULL AND c.trashed_at IS NULL")
         if category_id is not None:
             where.append("e.category_id = ?")
             params.append(category_id)
+        if book_id is not None:
+            where.append("EXISTS (SELECT 1 FROM relations r WHERE r.src_type = 'entry' AND r.src_id = e.id "
+                         "AND r.label = ? AND r.dst_type = 'node' AND r.dst_id = ?)")
+            params += [ENTRY_BOOK_LABEL, book_id]
         if where:
             sql += " WHERE " + " AND ".join(where)
         rows = self.db.query(sql, params)
-        out = [dict(r) for r in rows]
+        out = []
+        for r in rows:
+            d = dict(r)
+            try:
+                d["fields"] = json.loads(d.get("fields") or "{}")
+            except ValueError:
+                d["fields"] = {}
+            out.append(d)
         out.sort(key=lambda e: fold(e["name"]))
         return out
+
+    # ---- livros em que o registro aparece (universo com vários livros) ------
+    def books_of(self, entry_id: int) -> list[int]:
+        ids = self.p.relations.targets("entry", entry_id, ENTRY_BOOK_LABEL, "node")
+        return [i for i in ids if self.p.manuscript.is_active(i)]
+
+    def set_books(self, entry_id: int, book_ids: list[int]) -> None:
+        self.p.relations.set_targets("entry", entry_id, ENTRY_BOOK_LABEL, "node", book_ids)
+        self.p.notify("entry", id=entry_id, fields={"books"})
 
     def get(self, entry_id: int) -> dict[str, Any] | None:
         row = self.db.one("SELECT * FROM entries WHERE id = ?", (entry_id,))

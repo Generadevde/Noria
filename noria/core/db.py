@@ -143,6 +143,7 @@ CREATE TABLE IF NOT EXISTS timelines (
     description TEXT NOT NULL DEFAULT '',
     position    REAL NOT NULL DEFAULT 0,
     visible     INTEGER NOT NULL DEFAULT 1,
+    book_id     INTEGER REFERENCES nodes(id) ON DELETE SET NULL,
     created_at  TEXT NOT NULL,
     trashed_at  TEXT
 );

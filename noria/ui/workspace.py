@@ -1,0 +1,613 @@
+"""Espaço de trabalho de um projeto aberto: atividades, painéis, área central e inspetor."""
+from __future__ import annotations
+
+from typing import Any, Callable
+
+from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
+from PySide6.QtWidgets import (QButtonGroup, QHBoxLayout, QLabel, QProgressBar, QSplitter, QStackedWidget,
+                               QToolButton, QVBoxLayout, QWidget)
+
+from ..core.config import Config
+from ..core.project import Project
+from ..core.text import fold, format_int
+from . import icons
+from .editor.textformat import EditorStyle
+from .theme import theme
+from .widgets import IconButton, confirm, info
+
+Ref = tuple
+
+ACTIVITIES = [
+    ("overview", "house", "Visão geral do projeto"),
+    ("manuscript", "book-open", "Manuscrito: livros, capítulos, cenas e rascunhos"),
+    ("encyclopedia", "library", "Enciclopédia do universo"),
+    ("notes", "sticky-note", "Notas, ideias e pesquisas"),
+    ("timeline", "calendar-range", "Cronologia"),
+    ("gallery", "images", "Galeria de imagens e arquivos"),
+    ("search", "search", "Pesquisa no projeto (Ctrl+Shift+F)"),
+]
+
+
+class ProjectBridge(QObject):
+    """Converte os avisos do núcleo em sinais Qt."""
+    event = Signal(str, dict)
+
+    def __call__(self, topic: str, data: dict) -> None:
+        self.event.emit(topic, data)
+
+
+class ActivityBar(QWidget):
+    activated = Signal(str)
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("ActivityBar")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setFixedWidth(52)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 8, 0, 8)
+        lay.setSpacing(2)
+        self.group = QButtonGroup(self)
+        self.group.setExclusive(True)
+        self.buttons: dict[str, QToolButton] = {}
+        for key, icon_name, tip in ACTIVITIES:
+            b = self._make(key, icon_name, tip, checkable=True)
+            self.group.addButton(b)
+            lay.addWidget(b)
+        lay.addStretch(1)
+        for key, icon_name, tip in (("trash", "trash-2", "Lixeira"),
+                                    ("theme", "sun", "Alternar tema claro/escuro"),
+                                    ("settings", "settings", "Configurações do projeto")):
+            b = self._make(key, icon_name, tip, checkable=False)
+            lay.addWidget(b)
+
+    def _make(self, key: str, icon_name: str, tip: str, checkable: bool) -> QToolButton:
+        b = QToolButton()
+        b.setProperty("kind", "activity")
+        b.setIcon(icons.icon(icon_name))
+        b.setIconSize(QSize(20, 20))
+        b.setToolTip(tip)
+        b.setCheckable(checkable)
+        b.setCursor(Qt.CursorShape.PointingHandCursor)
+        b.clicked.connect(lambda _=False, k=key: self.activated.emit(k))
+        self.buttons[key] = b
+        return b
+
+    def set_current(self, key: str) -> None:
+        b = self.buttons.get(key)
+        if b is not None and b.isCheckable():
+            b.setChecked(True)
+
+
+class BottomBar(QWidget):
+    def __init__(self, ws: "Workspace") -> None:
+        super().__init__(ws)
+        self.ws = ws
+        self.setObjectName("BottomBar")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setFixedHeight(26)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(12, 0, 8, 0)
+        lay.setSpacing(10)
+        self.save_dot = QLabel()
+        self.save_dot.setFixedSize(8, 8)
+        lay.addWidget(self.save_dot)
+        self.save_label = QLabel("Tudo salvo")
+        lay.addWidget(self.save_label)
+        self.message = QLabel("")
+        lay.addWidget(self.message)
+        lay.addStretch(1)
+        self.counts = QLabel("")
+        lay.addWidget(self.counts)
+        self.goal_label = QLabel("")
+        lay.addWidget(self.goal_label)
+        self.goal_bar = QProgressBar()
+        self.goal_bar.setFixedWidth(80)
+        self.goal_bar.setTextVisible(False)
+        lay.addWidget(self.goal_bar)
+        self.zoom = QToolButton()
+        self.zoom.setToolTip("Zoom do editor (Ctrl+roda do mouse). Clique para voltar a 100%.")
+        self.zoom.clicked.connect(lambda: ws.set_zoom(100))
+        lay.addWidget(self.zoom)
+        self._msg_timer = QTimer(self, singleShot=True, interval=5000)
+        self._msg_timer.timeout.connect(lambda: self.message.setText(""))
+        self.set_saved("saved")
+        theme.changed.connect(lambda: self.set_saved(self._state))
+
+    def set_saved(self, state: str, when: str = "") -> None:
+        self._state = state
+        colors = {"saved": theme["success"], "dirty": theme["warning"], "saving": theme["info"],
+                  "error": theme["danger"]}
+        texts = {"saved": "Tudo salvo" + (f" · {when}" if when else ""), "dirty": "Alterações pendentes…",
+                 "saving": "Salvando…", "error": "Erro ao salvar!"}
+        self.save_dot.setStyleSheet(f"background: {colors.get(state, theme['muted'])}; border-radius: 4px;")
+        self.save_label.setText(texts.get(state, state))
+
+    def show_message(self, text: str, ms: int = 5000) -> None:
+        self.message.setText(text)
+        self._msg_timer.start(ms)
+
+    def set_counts(self, text: str) -> None:
+        self.counts.setText(text)
+
+    def set_goal(self, today: int, goal: int) -> None:
+        if goal > 0:
+            self.goal_label.setText(f"Hoje: {format_int(today)} / {format_int(goal)}")
+            self.goal_bar.setMaximum(goal)
+            self.goal_bar.setValue(min(today, goal))
+            self.goal_bar.setProperty("state", "done" if today >= goal else "")
+            self.goal_bar.style().unpolish(self.goal_bar)
+            self.goal_bar.style().polish(self.goal_bar)
+            self.goal_bar.show()
+            self.goal_bar.setToolTip(f"Meta diária: {format_int(goal)} palavras")
+        else:
+            self.goal_label.setText(f"Hoje: {format_int(today)} palavras")
+            self.goal_bar.hide()
+
+    def set_zoom(self, zoom: int) -> None:
+        self.zoom.setText(f"{zoom}%")
+
+
+class Workspace(QWidget):
+    refChanged = Signal(tuple)
+
+    def __init__(self, main, project: Project, config: Config) -> None:
+        super().__init__(main)
+        self.main = main
+        self.project = project
+        self.config = config
+        self.setObjectName("Workspace")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.bridge = ProjectBridge()
+        project.listeners.append(self.bridge)
+        self.bridge.event.connect(self._on_event)
+        self.history: list[Ref] = []
+        self.hpos = -1
+        self.current: Ref = ("overview",)
+        self.focus_mode = False
+        self._pre_focus: dict[str, bool] = {}
+        self._names_cache: list[tuple[str, int]] | None = None
+        self._names_folded: dict[str, int] | None = None
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+        body = QHBoxLayout()
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(0)
+        root.addLayout(body, 1)
+        self.activity = ActivityBar(self)
+        self.activity.activated.connect(self.on_activity)
+        body.addWidget(self.activity)
+        self.splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.splitter.setChildrenCollapsible(False)
+        self.splitter.setHandleWidth(1)
+        body.addWidget(self.splitter, 1)
+
+        self.left = QStackedWidget()
+        self.left.setProperty("panel", "side")
+        self.left.setMinimumWidth(200)
+        self.center = QStackedWidget()
+        self.center.setProperty("panel", "center")
+        self.center.setMinimumWidth(380)
+        from .inspector.inspector import Inspector
+        self.inspector = Inspector(self)
+        self.inspector.setMinimumWidth(230)
+        self.splitter.addWidget(self.left)
+        self.splitter.addWidget(self.center)
+        self.splitter.addWidget(self.inspector)
+        self.splitter.setStretchFactor(0, 0)
+        self.splitter.setStretchFactor(1, 1)
+        self.splitter.setStretchFactor(2, 0)
+
+        self.bottom = BottomBar(self)
+        root.addWidget(self.bottom)
+
+        self.panels: dict[str, QWidget] = {}
+        self.views: dict[str, QWidget] = {}
+        self._refresh_goal_timer = QTimer(self, singleShot=True, interval=500)
+        self._refresh_goal_timer.timeout.connect(self.refresh_goal)
+
+        self._restore_layout()
+        self.bottom.set_zoom(self.zoom())
+        self.refresh_goal()
+        if self.project.unclean_shutdown:
+            QTimer.singleShot(400, lambda: self.bottom.show_message(
+                "O NÓRIA não foi fechado corretamente da última vez. Seus textos foram recuperados.", 12000))
+
+    # ---- layout ------------------------------------------------------------------
+    def _restore_layout(self) -> None:
+        sizes = self.config.get("window", {}).get("splitter")
+        total = max(self.width(), 1200)
+        if not sizes or len(sizes) != 3:
+            left = 250 if total < 1500 else 280
+            right = 270 if total < 1500 else 310
+            sizes = [left, total - left - right, right]
+        self.splitter.setSizes(sizes)
+        win = self.config.get("window", {})
+        self.left.setVisible(win.get("left_visible", True))
+        self.inspector.setVisible(win.get("right_visible", True))
+        panel = win.get("panel", "manuscript")
+        self.show_panel(panel if panel in ("manuscript", "encyclopedia", "notes", "timeline", "gallery", "search")
+                        else "manuscript")
+
+    def save_layout(self) -> None:
+        win = dict(self.config.get("window", {}))
+        sizes = self.splitter.sizes()
+        if self.left.isVisible() and self.inspector.isVisible() and all(s > 0 for s in sizes):
+            win["splitter"] = sizes
+        win["left_visible"] = self.left.isVisible() if not self.focus_mode else self._pre_focus.get("left", True)
+        win["right_visible"] = (self.inspector.isVisible() if not self.focus_mode
+                                else self._pre_focus.get("right", True))
+        win["panel"] = self.current_panel()
+        self.config.set("window", win)
+
+    def current_panel(self) -> str:
+        w = self.left.currentWidget()
+        for k, v in self.panels.items():
+            if v is w:
+                return k
+        return "manuscript"
+
+    def toggle_left(self) -> None:
+        self.left.setVisible(not self.left.isVisible())
+
+    def toggle_right(self) -> None:
+        self.inspector.setVisible(not self.inspector.isVisible())
+
+    # ---- painéis e atividades ------------------------------------------------------------
+    def panel(self, name: str) -> QWidget:
+        if name not in self.panels:
+            from .panels import encyclopedia_panel, gallery_panel, manuscript_panel, notes_panel, search_panel, \
+                timeline_panel
+            cls = {"manuscript": manuscript_panel.ManuscriptPanel, "encyclopedia": encyclopedia_panel.EncyclopediaPanel,
+                   "notes": notes_panel.NotesPanel, "timeline": timeline_panel.TimelinePanel,
+                   "gallery": gallery_panel.GalleryPanel, "search": search_panel.SearchPanel}[name]
+            w = cls(self)
+            self.panels[name] = w
+            self.left.addWidget(w)
+        return self.panels[name]
+
+    def show_panel(self, name: str) -> QWidget:
+        w = self.panel(name)
+        self.left.setCurrentWidget(w)
+        self.left.setVisible(True)
+        self.activity.set_current(name)
+        return w
+
+    def on_activity(self, key: str) -> None:
+        if key == "overview":
+            self.open(("overview",))
+            self.activity.set_current("overview")
+        elif key == "trash":
+            self.open(("trash",))
+        elif key == "theme":
+            self.main.toggle_theme()
+        elif key == "settings":
+            self.main.project_settings()
+        elif key == "timeline":
+            self.show_panel("timeline")
+            if self.current[0] not in ("timeline", "event"):
+                self.open(("timeline",))
+        elif key == "gallery":
+            self.show_panel("gallery")
+            if self.current[0] not in ("gallery", "media"):
+                self.open(("gallery",))
+        elif key == "search":
+            p = self.show_panel("search")
+            p.focus_search()
+        else:
+            if self.left.isVisible() and self.current_panel() == key:
+                self.left.setVisible(False)
+                return
+            self.show_panel(key)
+
+    # ---- vistas centrais -----------------------------------------------------
+    def view(self, name: str) -> QWidget:
+        if name not in self.views:
+            from .views import (container_view, document_view, entry_view, gallery_view, note_view,
+                                overview_view, timeline_view, trash_view)
+            cls = {"overview": overview_view.OverviewView, "document": document_view.DocumentView,
+                   "container": container_view.ContainerView, "entry": entry_view.EntryView,
+                   "category": entry_view.CategoryView, "note": note_view.NoteView,
+                   "timeline": timeline_view.TimelineView, "gallery": gallery_view.GalleryView,
+                   "trash": trash_view.TrashView}[name]
+            w = cls(self)
+            self.views[name] = w
+            self.center.addWidget(w)
+        return self.views[name]
+
+    def current_view(self) -> QWidget | None:
+        return self.center.currentWidget()
+
+    def commit(self) -> bool:
+        """Grava o que estiver pendente na vista atual. Devolve False se falhar."""
+        ok = True
+        for v in list(self.views.values()):
+            fn = getattr(v, "commit", None)
+            if fn:
+                try:
+                    fn()
+                except Exception as exc:  # pragma: no cover - disco cheio etc.
+                    ok = False
+                    self.bottom.set_saved("error")
+                    from .widgets import error
+                    error(self, "Não foi possível salvar", f"{exc}\n\nSeu texto continua na tela. Tente novamente "
+                                                           "ou copie-o para outro lugar.")
+        self.inspector.commit()
+        return ok
+
+    def open(self, ref: Ref, push: bool = True, **kw: Any) -> None:
+        ref = tuple(ref)
+        if not ref:
+            return
+        if not self.commit():
+            return
+        kind = ref[0]
+        p = self.project
+        if kind == "node":
+            node = p.manuscript.get(ref[1])
+            if not node or not p.manuscript.is_active(ref[1]):
+                self.bottom.show_message("Esse item não existe mais (talvez esteja na lixeira).")
+                return
+            v = self.view("container" if node["kind"] in ("book", "part", "folder") else "document")
+        elif kind == "entry":
+            if not p.encyclopedia.get(ref[1]) or not p.encyclopedia.is_active(ref[1]):
+                self.bottom.show_message("Esse registro não existe mais (talvez esteja na lixeira).")
+                return
+            v = self.view("entry")
+        elif kind == "category":
+            v = self.view("category")
+        elif kind == "note":
+            n = p.notes.get(ref[1])
+            if not n or not p.notes.is_active(ref[1]) or n["kind"] != "note":
+                self.bottom.show_message("Essa nota não existe mais.")
+                return
+            v = self.view("note")
+        elif kind in ("timeline", "event"):
+            v = self.view("timeline")
+        elif kind in ("gallery", "media"):
+            v = self.view("gallery")
+        elif kind == "trash":
+            v = self.view("trash")
+        else:
+            v = self.view("overview")
+            ref = ("overview",)
+        v.load(ref, **kw)
+        self.center.setCurrentWidget(v)
+        self.current = ref
+        self.inspector.show_for(ref)
+        if push:
+            if self.hpos < len(self.history) - 1:
+                self.history = self.history[: self.hpos + 1]
+            if not self.history or self.history[-1] != ref:
+                self.history.append(ref)
+                if len(self.history) > 100:
+                    self.history = self.history[-100:]
+            self.hpos = len(self.history) - 1
+        for name in ("manuscript", "encyclopedia", "notes", "gallery", "timeline"):
+            panel = self.panels.get(name)
+            if panel is not None and hasattr(panel, "select_ref"):
+                panel.select_ref(ref)
+        if kind in ("node", "entry", "note", "category"):
+            p.set_setting("last_ref", list(ref))
+        if kind == "overview":
+            self.activity.set_current("overview")
+        self.refChanged.emit(ref)
+        self.main.update_actions()
+
+    def back(self) -> None:
+        if self.hpos > 0:
+            self.hpos -= 1
+            self.open(self.history[self.hpos], push=False)
+
+    def forward(self) -> None:
+        if self.hpos < len(self.history) - 1:
+            self.hpos += 1
+            self.open(self.history[self.hpos], push=False)
+
+    def restore_last(self) -> None:
+        last = self.project.setting("last_ref")
+        if last:
+            ref = tuple(last)
+            info_ = self.project.item_info(ref[0], ref[1]) if len(ref) > 1 and ref[0] != "category" else None
+            if info_ and info_["active"]:
+                self.open(ref)
+                return
+        self.open(("overview",))
+
+    # ---- eventos do projeto ----------------------------------------------------
+    def _on_event(self, topic: str, data: dict) -> None:
+        if topic in ("entries", "entry", "categories"):
+            self._names_cache = None
+            self._names_folded = None
+        if topic in ("content", "settings"):
+            self._refresh_goal_timer.start()
+        for w in list(self.panels.values()) + list(self.views.values()) + [self.inspector]:
+            fn = getattr(w, "on_project_event", None)
+            if fn:
+                try:
+                    fn(topic, data)
+                except RuntimeError:
+                    pass
+
+    def refresh_goal(self) -> None:
+        self.bottom.set_goal(self.project.stats.today(), int(self.project.setting("daily_goal") or 0))
+
+    # ---- editor ------------------------------------------------------------
+    def zoom(self) -> int:
+        return int(self.config.get("editor_zoom", 100) or 100)
+
+    def set_zoom(self, value: int) -> None:
+        value = max(50, min(250, int(value)))
+        self.config.set("editor_zoom", value)
+        self.bottom.set_zoom(value)
+        for v in self.views.values():
+            fn = getattr(v, "apply_editor_style", None)
+            if fn:
+                fn()
+
+    def editor_style(self) -> EditorStyle:
+        return EditorStyle.from_settings(self.project.setting("editor"), self.project.setting("separator"),
+                                         self.zoom())
+
+    def link_names(self) -> list[str]:
+        if self._names_cache is None:
+            self._names_cache = self.project.encyclopedia.names()
+            self._names_folded = {fold(n): i for n, i in self._names_cache}
+        return sorted({n for n, _ in self._names_cache}, key=fold)
+
+    def link_exists(self, name: str) -> bool:
+        if self._names_folded is None:
+            self.link_names()
+        return fold(name.strip()) in (self._names_folded or {})
+
+    def open_link(self, name: str) -> None:
+        e = self.project.encyclopedia.find_by_name(name)
+        if e:
+            self.open(("entry", e["id"]))
+            return
+        from .dialogs.simple import choose_category
+        cat = choose_category(self, self.project, f"“{name}” ainda não existe na enciclopédia. "
+                                                  "Criar um registro com esse nome em qual categoria?")
+        if cat:
+            eid = self.project.encyclopedia.create(cat, name)
+            self.open(("entry", eid))
+
+    # ---- criação rápida ----------------------------------------------------------
+    def new_node(self, kind: str, parent_id: int | None = None, after_id: int | None = None,
+                 title: str | None = None) -> int | None:
+        m = self.project.manuscript
+        try:
+            nid = m.create(kind, parent_id, title, after_id=after_id)
+        except ValueError as exc:
+            info(self, "Não é possível criar aqui", str(exc).capitalize() + ".")
+            return None
+        self.open(("node", nid))
+        panel = self.panels.get("manuscript")
+        if panel is not None:
+            QTimer.singleShot(50, lambda: panel.select_ref(("node", nid), edit=kind in ("book", "part", "folder")))
+        return nid
+
+    def smart_parent(self, kind: str) -> int | None:
+        """Escolhe onde criar algo novo a partir do item aberto."""
+        m = self.project.manuscript
+        cur = self.current
+        node = m.get(cur[1]) if cur[0] == "node" else None
+        wanted = {"chapter": ("part", "book"), "scene": ("chapter",), "part": ("book",),
+                  "draft": ("folder",), "text": ("folder",), "folder": ("folder",)}.get(kind, ())
+        chain = []
+        if node:
+            chain = [node] + list(reversed(m.ancestors(node["id"])))
+        for n in chain:
+            if n["kind"] in wanted:
+                return n["id"]
+        if kind in ("draft", "text", "folder", "book"):
+            return None
+        for info_ in m.flat("manuscript"):
+            if info_.kind in wanted:
+                return info_.id
+        return None
+
+    def create_kind(self, kind: str) -> None:
+        if kind in ("book", "part", "chapter", "scene", "draft", "text", "folder"):
+            parent = self.smart_parent(kind)
+            if kind in ("chapter", "part") and parent is None:
+                parent = self.project.manuscript.create("book", None, "Novo livro")
+            if kind == "scene" and parent is None:
+                book = self.smart_parent("chapter") or self.project.manuscript.create("book", None, "Novo livro")
+                parent = self.project.manuscript.create("chapter", book)
+            self.show_panel("manuscript")
+            self.new_node(kind, parent)
+        elif kind == "note":
+            self.show_panel("notes").new_note("anotacao")
+        elif kind == "entry":
+            self.show_panel("encyclopedia").new_entry()
+        elif kind == "event":
+            self.show_panel("timeline")
+            self.open(("timeline",))
+            self.view("timeline").new_event()
+
+    def trash_ref(self, ref: Ref) -> None:
+        p = self.project
+        kind, rid = ref[0], ref[1]
+        title = (p.item_info(kind, rid) or {}).get("title", "") if kind != "category" else \
+            (p.encyclopedia.category(rid) or {}).get("name", "")
+        if kind == "node":
+            n_desc = len(p.manuscript.descendant_ids(rid))
+            extra = f" e tudo o que está dentro ({n_desc} itens)" if n_desc else ""
+            if not confirm(self, "Mover para a lixeira", f"“{title}”{extra} irá para a lixeira. "
+                                                          "Você pode restaurar depois.", "Mover para a lixeira"):
+                return
+            self.commit()
+            p.manuscript.trash(rid)
+        elif kind == "entry":
+            self.commit()
+            p.encyclopedia.trash(rid)
+        elif kind == "category":
+            n = len(p.encyclopedia.entries(rid))
+            if not confirm(self, "Mover categoria para a lixeira",
+                           f"A categoria “{title}” e seus {n} registro(s) irão para a lixeira.", "Mover para a lixeira"):
+                return
+            p.encyclopedia.trash_category(rid)
+        elif kind == "note":
+            self.commit()
+            p.notes.trash(rid)
+        elif kind == "event":
+            p.timeline.trash(rid)
+        elif kind == "media":
+            p.media.trash(rid)
+        self.bottom.show_message(f"“{title}” foi para a lixeira.")
+        if self.current[:2] == tuple(ref[:2]) or (kind == "node" and self.current[0] == "node" and
+                                                   not p.manuscript.is_active(self.current[1])):
+            self.history = [h for h in self.history if h[:2] != tuple(ref[:2])]
+            self.hpos = len(self.history) - 1
+            self.open(("overview",) if kind != "media" else ("gallery",), push=False)
+
+    # ---- modo foco ------------------------------------------------------------
+    def enter_focus(self) -> None:
+        v = self.current_view()
+        if self.focus_mode or not hasattr(v, "set_focus_mode"):
+            return
+        self.commit()
+        self.focus_mode = True
+        self._pre_focus = {"left": self.left.isVisible(), "right": self.inspector.isVisible(),
+                           "max": self.main.isMaximized(), "full": self.main.isFullScreen()}
+        self.activity.hide()
+        self.left.hide()
+        self.inspector.hide()
+        self.bottom.hide()
+        self.main.menuBar().hide()
+        v.set_focus_mode(True)
+        self.main.showFullScreen()
+
+    def exit_focus(self) -> None:
+        if not self.focus_mode:
+            return
+        self.focus_mode = False
+        v = self.current_view()
+        if hasattr(v, "set_focus_mode"):
+            v.set_focus_mode(False)
+        self.activity.show()
+        self.left.setVisible(self._pre_focus.get("left", True))
+        self.inspector.setVisible(self._pre_focus.get("right", True))
+        self.bottom.show()
+        self.main.menuBar().show()
+        if not self._pre_focus.get("full"):
+            self.main.showNormal()
+            if self._pre_focus.get("max"):
+                self.main.showMaximized()
+
+    def toggle_focus(self) -> None:
+        if self.focus_mode:
+            self.exit_focus()
+        else:
+            self.enter_focus()
+
+    def shutdown(self) -> None:
+        self.commit()
+        self.save_layout()
+        try:
+            self.project.listeners.remove(self.bridge)
+        except ValueError:
+            pass

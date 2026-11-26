@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from .relations import EVENT_PEOPLE_LABEL, EVENT_PLACE_LABEL
+from .relations import EVENT_BOOK_LABEL, EVENT_PEOPLE_LABEL, EVENT_PLACE_LABEL
 from .text import fold, now_iso
 
 if TYPE_CHECKING:
@@ -53,17 +53,19 @@ class Timeline:
             return int(row["id"])
         return self.create_timeline("Linha principal")
 
-    def create_timeline(self, name: str, color: str = "", description: str = "") -> int:
+    def create_timeline(self, name: str, color: str = "", description: str = "", book_id: int | None = None) -> int:
         n = int(self.db.scalar("SELECT COUNT(*) FROM timelines", default=0))
         pos = float(self.db.scalar("SELECT MAX(position) FROM timelines", default=0)) + 1
         tid = self.db.insert("timelines", {"name": name.strip() or "Nova linha temporal",
                                            "color": color or TIMELINE_COLORS[n % len(TIMELINE_COLORS)],
-                                           "description": description, "position": pos, "created_at": now_iso()})
+                                           "description": description, "position": pos, "book_id": book_id,
+                                           "created_at": now_iso()})
         self.p.notify("timeline")
         return tid
 
     def update_timeline(self, tid: int, **values: Any) -> None:
-        clean = {k: v for k, v in values.items() if k in ("name", "color", "description", "visible", "position")}
+        clean = {k: v for k, v in values.items()
+                 if k in ("name", "color", "description", "visible", "position", "book_id")}
         if "visible" in clean:
             clean["visible"] = 1 if clean["visible"] else 0
         self.db.update("timelines", tid, clean)
@@ -143,10 +145,16 @@ class Timeline:
         return best
 
     # ---- eventos ------------------------------------------------------------
-    def events(self, timeline_ids: list[int] | None = None, category: str | None = None) -> list[dict[str, Any]]:
+    def events(self, timeline_ids: list[int] | None = None, category: str | None = None,
+               book_id: int | None = None) -> list[dict[str, Any]]:
+        """Eventos ativos. Com book_id: só os da cronologia daquele livro (linha do livro ou evento ligado a ele)."""
         sql = ("SELECT e.* FROM events e JOIN timelines t ON t.id = e.timeline_id "
                "WHERE e.trashed_at IS NULL AND t.trashed_at IS NULL")
         params: list = []
+        if book_id is not None:
+            sql += (" AND (t.book_id = ? OR EXISTS (SELECT 1 FROM relations r WHERE r.src_type = 'event' "
+                    "AND r.src_id = e.id AND r.label = ? AND r.dst_type = 'node' AND r.dst_id = ?))")
+            params += [book_id, EVENT_BOOK_LABEL, book_id]
         if timeline_ids is not None:
             if not timeline_ids:
                 return []
@@ -206,6 +214,14 @@ class Timeline:
 
     def places(self, event_id: int) -> list[int]:
         return self.p.relations.targets("event", event_id, EVENT_PLACE_LABEL, "entry")
+
+    def books(self, event_id: int) -> list[int]:
+        return [i for i in self.p.relations.targets("event", event_id, EVENT_BOOK_LABEL, "node")
+                if self.p.manuscript.is_active(i)]
+
+    def set_books(self, event_id: int, book_ids: list[int]) -> None:
+        self.p.relations.set_targets("event", event_id, EVENT_BOOK_LABEL, "node", book_ids)
+        self.p.notify("timeline")
 
     def set_participants(self, event_id: int, entry_ids: list[int]) -> None:
         self.p.relations.set_targets("event", event_id, EVENT_PEOPLE_LABEL, "entry", entry_ids)

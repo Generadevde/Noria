@@ -19,6 +19,15 @@ KIND_LABELS = {
     "text": "Texto independente",
     "folder": "Pasta",
 }
+NEW_LABELS = {
+    "book": "Novo livro",
+    "part": "Nova parte",
+    "chapter": "Novo capítulo",
+    "scene": "Nova cena",
+    "draft": "Novo rascunho",
+    "text": "Novo texto independente",
+    "folder": "Nova pasta",
+}
 KIND_ICONS = {
     "book": "book",
     "part": "layers",
@@ -342,6 +351,19 @@ class Manuscript:
         self.p.notify("tree", section=target_section)
         if target_section != node["section"]:
             self.p.notify("tree", section=node["section"])
+
+    def reorder(self, parent_id: int | None, ordered_ids: list[int]) -> None:
+        """Nova ordem dos filhos de um item (usado pelo quadro de cartões)."""
+        section = None
+        with self.db.transaction():
+            for pos, nid in enumerate(ordered_ids, start=1):
+                row = self.db.one("SELECT parent_id, section FROM nodes WHERE id = ?", (nid,))
+                if not row or row["parent_id"] != parent_id:
+                    continue
+                section = row["section"]
+                self.db.execute("UPDATE nodes SET position = ? WHERE id = ?", (float(pos), nid))
+        if section:
+            self.p.notify("tree", section=section)
 
     def convert(self, node_id: int, new_kind: str) -> None:
         node = self.get(node_id)

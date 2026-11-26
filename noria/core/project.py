@@ -32,12 +32,17 @@ GENRES = ["Fantasia", "Ficção científica", "Romance", "Suspense", "Mistério"
 PROJECT_DEFAULTS: dict[str, Any] = {
     "editor": {
         "font": "Literata",
-        "size": 13,
+        "size": 13,              # pt
         "line_height": 165,      # %
         "indent": 1.6,           # recuo da primeira linha, em em
         "paragraph_spacing": 4,  # px após cada parágrafo
-        "width": 720,            # largura da coluna de texto (px)
-        "justify": False,
+        "width": 720,            # largura da página/coluna de texto (px)
+        "margin_top": 36,        # margem superior (px)
+        "margin_side": 40,       # margem lateral mínima (px)
+        "align": "left",         # left | justify
+        "text_color": "",        # vazio = cor do tema
+        "bg_color": "",          # vazio = cor do tema
+        "page_mode": False,      # True: página destacada sobre fundo (estilo folha)
     },
     "separator": "* * *",
     "daily_goal": 1000,
@@ -106,7 +111,7 @@ class Project:
     # ---- ciclo de vida ------------------------------------------------------
     @classmethod
     def create(cls, parent_dir: str | Path, name: str, genre: str = "", description: str = "",
-               template: str = "book", author: str = "") -> "Project":
+               template: str = "book", author: str = "", editor: dict[str, Any] | None = None) -> "Project":
         parent_dir = Path(parent_dir).expanduser()
         parent_dir.mkdir(parents=True, exist_ok=True)
         base = safe_filename(name, "Projeto")
@@ -130,6 +135,10 @@ class Project:
         project._write_lock()
         if author:
             project.set_setting("author", author)
+        if editor:
+            merged = dict(PROJECT_DEFAULTS["editor"])
+            merged.update({k: v for k, v in editor.items() if k in merged})
+            project.set_setting("editor", merged)
         project.encyclopedia.ensure_builtin()
         project.timeline.ensure_default()
         if template == "book":

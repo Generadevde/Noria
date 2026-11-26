@@ -19,6 +19,8 @@ LABEL_PRESETS = [
 ]
 EVENT_PEOPLE_LABEL = "envolve"
 EVENT_PLACE_LABEL = "acontece em"
+EVENT_BOOK_LABEL = "faz parte do livro"
+ENTRY_BOOK_LABEL = "aparece no livro"
 
 
 @dataclass

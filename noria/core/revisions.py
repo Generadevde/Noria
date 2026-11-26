@@ -69,6 +69,21 @@ class Revisions:
             return self.snapshot(target_type, target_id, row["title"], row["content"], count_words(row["plain"]),
                                  reason, force=True)
 
+    def restore(self, rev_id: int) -> tuple[str, int] | None:
+        """Volta um texto para uma versão antiga, guardando antes o estado atual."""
+        from .text import html_to_plain
+        rev = self.get(rev_id)
+        if not rev:
+            return None
+        t, i = rev["target_type"], rev["target_id"]
+        self.snapshot_current(t, i, "antes de restaurar")
+        plain = html_to_plain(rev["content"])
+        if t == "node":
+            self.p.manuscript.save_content(i, rev["content"], plain, count_progress=False)
+        elif t == "note":
+            self.p.notes.save_content(i, rev["content"], plain)
+        return t, i
+
     def snapshot_pending(self) -> int:
         """Ao fechar o projeto: guarda o estado final de tudo que mudou desde a última versão."""
         n = 0

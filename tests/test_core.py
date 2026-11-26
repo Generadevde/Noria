@@ -376,3 +376,30 @@ def test_database_survives_external_reader(project):
     m.save_content(ch, "<p>ok</p>", "ok")
     other.rollback()
     other.close()
+
+
+def test_universe_with_many_books(project):
+    """Universo: personagens compartilhados entre livros, cronologia geral e por livro."""
+    m, enc, t = project.manuscript, project.encyclopedia, project.timeline
+    b1 = m.books()[0]["id"]
+    b2 = m.create("book", None, "O Segundo Livro")
+    chars = enc.category_by_key("characters")["id"]
+    aria = enc.create(chars, "Ária")
+    enc.set_field(aria, "importance", "Principal")
+    bruno = enc.create(chars, "Bruno")
+    enc.set_field(bruno, "importance", "Secundário")
+    enc.set_books(aria, [b1, b2])
+    enc.set_books(bruno, [b2])
+    assert [e["name"] for e in enc.entries(chars, book_id=b1)] == ["Ária"]
+    assert [e["name"] for e in enc.entries(chars, book_id=b2)] == ["Ária", "Bruno"]
+    assert enc.entries(chars)[0]["fields"]["importance"] == "Principal"
+    universe = t.ensure_default()
+    tl_b2 = t.create_timeline("Cronologia do livro 2", book_id=b2)
+    e1 = t.create(universe, "Criação do mundo", -1000)
+    e2 = t.create(universe, "Guerra das Rodas", 10)
+    e3 = t.create(tl_b2, "Bruno parte", 30)
+    t.set_books(e2, [b1, b2])
+    assert [e["id"] for e in t.events()] == [e1, e2, e3]
+    assert [e["id"] for e in t.events(book_id=b1)] == [e2]
+    assert [e["id"] for e in t.events(book_id=b2)] == [e2, e3]
+    assert t.books(e2) == [b1, b2]
