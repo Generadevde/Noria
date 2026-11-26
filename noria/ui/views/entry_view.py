@@ -277,8 +277,11 @@ class EntryView(QWidget):
                                         "paragraph_spacing": 6, "align": "left"}, self.p.setting("separator"))
         st.size = max(10.5, st.size - 1.5)
         doc = make_document(e["content"], st, self, self.ws.link_exists)
+        previous = self.editor.document()
         self.editor.set_style(st)
         self.editor.set_doc(doc)
+        if previous is not None and previous is not doc and previous.parent() is self:
+            previous.deleteLater()
         self._dirty = False
         self.meta.setText(f"Criado {human_datetime(e['created_at'])} · modificado {human_datetime(e['updated_at'])}")
         self.scroll.verticalScrollBar().setValue(0)

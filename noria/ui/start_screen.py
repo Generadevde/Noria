@@ -101,6 +101,8 @@ class StartScreen(QWidget):
         sl.addWidget(b)
         b = button("Importar projeto (.zip)…", "ghost", "upload", self.main.import_project)
         sl.addWidget(b)
+        b = button("Tutoriais", "ghost", "circle-help", self.main.show_guide)
+        sl.addWidget(b)
         sl.addStretch(1)
         row = QHBoxLayout()
         self.theme_btn = button("", "ghost", "sun", self.main.toggle_theme, "Alternar tema claro/escuro")

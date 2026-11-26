@@ -243,7 +243,7 @@ class MainWindow(QMainWindow):
                               False, False))
 
         m = mb.addMenu("A&juda")
-        m.addAction(self._act("guide", "Guia rápido", self.show_guide, "F1", "circle-help", False, False))
+        m.addAction(self._act("guide", "Tutoriais", self.show_guide, "F1", "circle-help", False, False))
         m.addAction(self._act("shortcuts", "Atalhos de teclado", self.show_shortcuts, None, "keyboard", False, False))
         m.addSeparator()
         m.addAction(self._act("about", "Sobre o NÓRIA", self.show_about, None, "info", False, False))
@@ -404,6 +404,10 @@ class MainWindow(QMainWindow):
         self.update_title()
         self.update_actions()
         self.ws.restore_last()
+        done = self.config.get("tutorials_done", {}) or {}
+        if self.config.get("offer_tour", True) and not done.get("primeiros"):
+            from .dialogs.tutorials import start_tour
+            QTimer.singleShot(700, lambda: start_tour(self, "primeiros") if self.ws else None)
 
     def _on_project_change(self, topic: str, data: dict) -> None:
         if topic not in ("settings",):

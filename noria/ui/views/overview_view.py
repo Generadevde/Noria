@@ -224,8 +224,23 @@ class OverviewView(QWidget):
                             (f" · {plural(streak, 'dia seguido', 'dias seguidos')}" if streak > 1 else ""))
         goal = int(p.setting("project_goal") or 0)
         if goal:
-            self.project_goal.setText(f"Meta do projeto: {format_int(ov['words'])} de {format_int(goal)} palavras "
-                                      f"({min(100, round(ov['words'] * 100 / goal))}%)")
+            text = (f"Meta do projeto: {format_int(ov['words'])} de {format_int(goal)} palavras "
+                    f"({min(100, round(ov['words'] * 100 / goal))}%)")
+            deadline = p.setting("deadline") or ""
+            if deadline:
+                try:
+                    days = (date.fromisoformat(deadline) - date.today()).days
+                except ValueError:
+                    days = None
+                missing = max(0, goal - ov["words"])
+                if days is not None and days > 0 and missing:
+                    text += (f" · faltam {format_int(missing)} palavras em {plural(days, 'dia')} — "
+                             f"{format_int(-(-missing // days))} por dia")
+                elif days is not None and days <= 0 and missing:
+                    text += " · o prazo chegou"
+                elif not missing:
+                    text += " · meta alcançada!"
+            self.project_goal.setText(text)
             self.project_bar.setMaximum(goal)
             self.project_bar.setValue(min(goal, ov["words"]))
             self.project_bar.show()

@@ -106,6 +106,7 @@ class RichEdit(QTextEdit):
         self._names_model = QStringListModel(self)
         self._completer.setModel(self._names_model)
         self.names_provider: Callable[[], list[str]] | None = None
+        self._placeholder = ""
         theme.changed.connect(self._theme_changed)
         if mode == "auto":
             self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -464,10 +465,32 @@ class RichEdit(QTextEdit):
         c.endEditBlock()
         self.setTextCursor(c)
 
-    # ---- pintura: barra das citações ----------------------------------------------
+    # ---- pintura: texto de apoio e barra das citações ------------------------------
+    def setPlaceholderText(self, text: str) -> None:  # noqa: N802
+        # desenhado por nós, alinhado ao início real do texto (com recuo e margens)
+        self._placeholder = text
+        self.viewport().update()
+
+    def placeholderText(self) -> str:  # noqa: N802
+        return self._placeholder
+
     def paintEvent(self, e) -> None:  # noqa: N802
         super().paintEvent(e)
         doc = self.document()
+        if self._placeholder and doc.isEmpty() and not self.isReadOnly():
+            p0 = QPainter(self.viewport())
+            col = QColor(self.st.text_color or theme["editor_text"]) if self.mode == "manuscript" else \
+                theme.color("text")
+            col.setAlphaF(0.38)
+            p0.setPen(col)
+            f = QFont(doc.defaultFont())
+            f.setItalic(True)
+            p0.setFont(f)
+            r = self.cursorRect(QTextCursor(doc))
+            p0.drawText(QRect(r.left() + 3, r.top(), self.viewport().width() - r.left() - 8, r.height() + 40),
+                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap,
+                        self._placeholder)
+            p0.end()
         layout = doc.documentLayout()
         p = None
         top_block = self.cursorForPosition(QPoint(0, 0)).block()

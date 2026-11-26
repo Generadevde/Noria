@@ -13,6 +13,8 @@ sys.path.insert(0, str(ROOT))
 def qapp():
     from PySide6.QtWidgets import QApplication
     app = QApplication.instance() or QApplication(["noria-tests"])
+    from noria.ui import fonts
+    fonts.load()
     yield app
 
 

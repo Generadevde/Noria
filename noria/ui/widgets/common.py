@@ -484,7 +484,7 @@ class FlowLayout(QLayout):
         r = rect.adjusted(m.left(), m.top(), -m.right(), -m.bottom())
         x, y, line_h = r.x(), r.y(), 0
         for it in self._items:
-            if it.widget() and not it.widget().isVisible() and not test:
+            if it.widget() is not None and it.widget().isHidden():
                 continue
             hint = it.sizeHint()
             nx = x + hint.width() + self._spacing

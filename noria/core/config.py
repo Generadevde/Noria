@@ -27,6 +27,8 @@ DEFAULTS: dict[str, Any] = {
     "last_export_dir": "",
     "first_run": True,
     "editor_defaults": {},           # aparência do editor usada em projetos novos
+    "offer_tour": True,              # oferece o tour guiado na primeira vez
+    "tutorials_done": {},
 }
 
 
