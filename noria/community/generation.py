@@ -104,7 +104,7 @@ def build_context(store: CommunityStore, job: dict, budget_chars: int = CONTEXT_
     pub = store.publication(job["publication_uid"])
     work = store.one("SELECT title FROM works_public WHERE uid = ?", (pub["work_uid"],))
     read_upto = int(prog["total"]) if prog["status"] == "concluido" else int(prog["read_upto"])
-    blocks = store.blocks(job["version_uid"], read_upto)
+    blocks = [b for b in store.blocks(job["version_uid"], read_upto) if b["kind"] != "break"]  # separador não é trecho
     parent = None
     if job["parent_uid"] and job["kind"] in ("comentario", "resposta"):
         parent = store.one("SELECT * FROM comments WHERE uid = ?", (job["parent_uid"],))

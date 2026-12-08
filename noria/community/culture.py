@@ -93,7 +93,7 @@ def gather_blocks(store: CommunityStore, job: dict, budget: int) -> tuple[list[d
     out: list[dict] = []
     partial = False
     for p in pubs:
-        bl = store.blocks(p["version_uid"])
+        bl = [b for b in store.blocks(p["version_uid"]) if b["kind"] != "break"]
         size = sum(len(b["text"]) for b in bl)
         if size <= per:
             out.extend(bl)
