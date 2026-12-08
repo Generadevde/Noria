@@ -90,9 +90,8 @@ class NameLine(QWidget):
     def __init__(self, p: dict, time_text: str = "", generated: bool = False, on_click: Callable | None = None,
                  extra: list[QWidget] | None = None) -> None:
         super().__init__()
-        lay = QHBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(6)
+        from ..kit import FlowLayout
+        lay = FlowLayout(self, spacing=6)  # quebra a linha em colunas estreitas (gaveta, celular de tela pequena)
         name = QLabel(f"<b>{_esc(p['name'])}</b>")
         name.setProperty("role", "body")
         if on_click:
@@ -110,7 +109,7 @@ class NameLine(QWidget):
                                                       "fictício. Conferido antes de aparecer."))
         for w in extra or []:
             lay.addWidget(w)
-        lay.addStretch(1)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
 
 
 def _esc(s) -> str:
@@ -142,7 +141,7 @@ class PostCard(Card):
                  tone: str = "neutral", quote: str = "", generated: bool = False, target_uid: str | None = None,
                  replies: int | None = None, on_open: Callable | None = None, on_reply: Callable | None = None,
                  on_quote: Callable | None = None, limit: int = 0, voice: str = "", compact: bool = False,
-                 extra_actions: list[QWidget] | None = None, kicker: str = "") -> None:
+                 extra_actions: list[QWidget] | None = None, kicker: str = "", body_role: str = "body") -> None:
         super().__init__("social", clickable=on_open is not None, margins=(14, 12, 14, 10) if compact else
                          (16, 14, 16, 12), spacing=6)
         if on_open:
@@ -175,7 +174,7 @@ class PostCard(Card):
         if quote:
             self.lay.addWidget(quote_label(quote))
         if body:
-            self.lay.addWidget(body_label(body, limit=limit))
+            self.lay.addWidget(body_label(body, body_role, limit=limit))
         acts: list[QWidget] = []
         if target_uid:
             n, mine = culture.likes(view.store, target_uid)

@@ -85,7 +85,7 @@ class PagesMixin:
         return (f" AND {col} = ?", [w]) if w else ("", [])
 
     def wide(self) -> bool:
-        return self.pg.viewport().width() > 1000
+        return self.width() - (self.nav.width() if self.nav.isVisible() else 0) > 1060
 
     def two_columns(self, rail: bool = True):
         """Coluna principal + coluna lateral (só em telas largas). Devolve (principal, lateral|None)."""
@@ -99,7 +99,8 @@ class PagesMixin:
         ml.setSpacing(12)
         lay.addWidget(main, 1)
         side = None
-        if rail and self.wide():
+        self._built_wide = self.wide()
+        if rail and self._built_wide:
             side = QWidget()
             side.setFixedWidth(290)
             sl = QVBoxLayout(side)
@@ -466,9 +467,7 @@ class PagesMixin:
                         limit=300 if compact else 0, category=f"{label_} · {tag}", tone=tone, generated=True,
                         target_uid=f["uid"], compact=compact, on_open=lambda u=f["uid"]: self.go("criacao", u),
                         quote=(evidence_of(f)[0]["excerpt"] if evidence_of(f) and f["kind"] in ("meme", "misterio")
-                               else ""))
-        if f["kind"] == "meme":
-            card.setStyleSheet("QLabel[role='body'] { font-size: 13pt; font-weight: 600; }")
+                               else ""), body_role="meme" if f["kind"] == "meme" else "body")
         if f.get("resolved_by"):
             pub_t = (s.publication(f["resolved_by"]) or {}).get("title", "")
             card.lay.addWidget(chip(f"Revelado oficialmente em “{pub_t}”", "success"))

@@ -469,6 +469,7 @@ class CommunityView(PagesMixin, TalkMixin, PeopleMixin, ReadingMixin, FormsMixin
             self.fill_compose()
         else:
             v = self.pg.verticalScrollBar().value()
+            self._built_wide = None
             self.stack.setCurrentWidget(self.pg)
             self.pg.setUpdatesEnabled(False)
             try:
@@ -719,6 +720,11 @@ class CommunityView(PagesMixin, TalkMixin, PeopleMixin, ReadingMixin, FormsMixin
 
     def resizeEvent(self, e) -> None:  # noqa: N802
         super().resizeEvent(e)
+        # páginas com coluna lateral se refazem quando a largura cruza o limite (ex.: ao abrir ou maximizar)
+        built = getattr(self, "_built_wide", None)
+        if built is not None and built != self.wide() and self.stack.currentWidget() is self.pg:
+            self._built_wide = None
+            QTimer.singleShot(0, self, lambda: self.refresh(keep_scroll=True))
         if self.toast_w.isVisible():
             self.toast_w.move(max(8, (self.width() - self.toast_w.width()) // 2),
                               self.height() - self.toast_w.height() - 18)

@@ -379,6 +379,7 @@ QLabel[role="h2"] {{ font-family: "{title}"; font-size: {pt(16)}; color: {p['tex
 QLabel[role="h3"] {{ font-size: {pt(11)}; font-weight: 600; color: {p['text']}; }}
 QLabel[role="title"] {{ font-size: {pt(11.5)}; font-weight: 600; color: {p['text']}; }}
 QLabel[role="body"] {{ font-size: {pt(10.5)}; color: {p['text']}; }}
+QLabel[role="meme"] {{ font-size: {pt(13)}; font-weight: 700; color: {p['text']}; }}
 QLabel[role="small"] {{ font-size: {pt(9)}; color: {p['muted']}; }}
 QLabel[role="accent"] {{ color: {p['accent']}; }}
 QLabel[role="stat"] {{ font-family: "{title}"; font-size: {pt(20)}; color: {p['text']}; }}

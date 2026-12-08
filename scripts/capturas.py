@@ -26,6 +26,7 @@ def main() -> int:
     ap.add_argument("--out", default="/tmp/capturas")
     ap.add_argument("--size", default="1366x768")
     ap.add_argument("--theme", default="dark")
+    ap.add_argument("--qa-texts", action="store_true", help="preencher a comunidade com textos de QA (capturas)")
     a = ap.parse_args()
     w_, h_ = (int(x) for x in a.size.split("x"))
     out = Path(a.out)
@@ -99,11 +100,19 @@ def main() -> int:
     grab("03-editor")
     win.ws.open(("reader", book))
     grab("04-leitura")
+    from PySide6.QtWidgets import QApplication
+    from noria.ui.dialogs.prepare_publication import PrepareDialog
+    win.ws.open(("node", ch2))
+    dlg = PrepareDialog(win, win.ws, ch2, None, None)
+    dlg.show()
+    pump(300)
+    dlg.grab().save(str(out / "05-publicar.png"))
+    shots.append(out / "05-publicar.png")
+    dlg.reject()
     win.ws.open(("publications",))
-    grab("05-publicacoes")
-    win.ws.open(("edition", vid))
-    grab("06-edicao")
-    from noria.community import forum, generation as gen, petitions as pet, population as popm
+    grab("06-publicacoes")
+    from noria.community import culture, forum, generation as gen, petitions as pet, population as popm
+    from noria.community import simulation as simm
     win.ws.open_environment("community")
     view = win.ws.current_view()
     popm.create_population(view.store, 300, seed=11)
@@ -114,24 +123,52 @@ def main() -> int:
     blk = view.store.blocks(pu["current_version"])[0]
     gen.author_comment(view.store, pu["uid"], pu["current_version"], "Obrigado por lerem! Quem desconfia do livro?",
                        blk["uid"])
-    forum.create_thread(view.store, pu["work_uid"], "De onde veio o livro?", "Quero ouvir as teorias de vocês.",
-                        category="misterios", publication_uid=pu["uid"])
+    th = forum.create_thread(view.store, pu["work_uid"], "De onde veio o livro?", "Quero ouvir as teorias de vocês.",
+                             category="misterios", publication_uid=pu["uid"])
     puid = pet.create(view.store, pu["work_uid"], "Mapa da ala norte", "Um mapa público da biblioteca.",
                       category="mapa", publication_uid=pu["uid"], origin_kind="autor")
+    did = culture.create_debate(view.store, pu["work_uid"], "Tomé venceria o conselho?", "Tomé", "O conselho",
+                                publication_uid=pu["uid"], conditions="Só o que foi mostrado no capítulo 1.")
+    if a.qa_texts:
+        # textos de QA (determinísticos), só para mostrar a interface com conteúdo; não é a IA real
+        sys.path.insert(0, str(ROOT / "tests"))
+        from test_vivo_culture import CultureProvider
+        simm.set_setting(view.store, "ia_ativa", "1")
+        simm.set_setting(view.store, "orcamento_por_avanco", "40")
+        culture.request_page(view.store, pu["work_uid"], "Tomé")
+        prov = CultureProvider()
+        for _ in range(6):
+            view.advance(24)
+            gen.run_pending(view.store, prov, 80)
     view.advance(24)
-    win.ws.open(("community", "inicio"))
-    grab("07-comunidade-inicio")
-    win.ws.open(("community", "obras"))
-    grab("08-comunidade-obras")
-    win.ws.open(("community", "leitura", pu["uid"]))
-    view.link(f"blk:{blk['uid']}")
-    grab("09-leitura-social")
-    win.ws.open(("community", "peticao", puid))
-    grab("10-peticao")
-    win.ws.open(("community", "leitores"))
-    grab("11-leitores")
-    win.ws.open(("community", "config"))
-    grab("12-config")
+    view.toast_w.hide()
+    pages = [("07-comunidade-inicio", ("community", "inicio")), ("08-biblioteca", ("community", "obras")),
+             ("09-obra", ("community", "obra", pu["work_uid"])), ("10-leitura-social", ("community", "leitura",
+                                                                                         pu["uid"])),
+             ("12-forum", ("community", "forum")), ("13-topico", ("community", "topico", th)),
+             ("14-peticao", ("community", "peticao", puid)), ("15-debate", ("community", "debate", did)),
+             ("16-leitores", ("community", "leitores")), ("18-autor", ("community", "autor")),
+             ("19-notificacoes", ("community", "notificacoes")), ("20-simulacao", ("community", "simulacao")),
+             ("21-config", ("community", "config"))]
+    for name, ref in pages:
+        win.ws.open(ref)
+        view.toast_w.hide()
+        grab(name)
+        if name == "10-leitura-social":
+            view.open_block(blk["uid"])
+            grab("11-trecho")
+            view.close_drawer()
+    r = view.store.val("SELECT reader_uid FROM reader_progress WHERE status = 'concluido' ORDER BY reader_uid LIMIT 1")
+    win.ws.open(("community", "leitor", r))
+    grab("17-perfil-leitor")
+    from noria.ui.dialogs.appearance import AppearanceDialog
+    dlg = AppearanceDialog(win, cfg)
+    dlg.show()
+    pump(300)
+    dlg.grab().save(str(out / "22-aparencia.png"))
+    shots.append(out / "22-aparencia.png")
+    dlg.reject()
+    QApplication.processEvents()
     for extra in getattr(win.ws, "capture_targets", lambda: [])():
         win.ws.open(extra[1])
         grab(extra[0])

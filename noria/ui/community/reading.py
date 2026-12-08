@@ -270,6 +270,8 @@ class ReadingMixin:
         self.drawer_lay.addWidget(head)
         sc = QScrollArea()
         sc.setWidgetResizable(True)
+        sc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        content.setMinimumWidth(0)
         sc.setWidget(content)
         self.drawer_lay.addWidget(sc, 1)
         self._drawer_content = content
