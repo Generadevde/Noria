@@ -117,7 +117,7 @@ def test_invented_quote_is_rejected(world):  # T15
     rep = gen.run_pending(store, FakeProvider(bad_quote=True), 3)
     assert rep.done == 0 and rep.rejected >= 1
     assert store.val("SELECT COUNT(*) FROM comments") == 0
-    err = store.val("SELECT error FROM generation_jobs WHERE status = 'falhou' LIMIT 1")
+    err = store.val("SELECT error FROM generation_jobs WHERE status = 'falhou' AND kind = 'comentario' LIMIT 1")
     assert "citação" in err
 
 
@@ -274,6 +274,62 @@ def test_community_screens_end_to_end(tmp_path, qapp, tmp_home, monkeypatch):
         assert "Inspetor técnico" in view.html.toPlainText()
         ws.back()
         assert view.page == "leitores" or view.page == "peticao"
+    finally:
+        w.close_project()
+        w.close()
+        w.deleteLater()
+        QCoreApplication.sendPostedEvents(None, int(QEvent.Type.DeferredDelete))
+
+
+def test_theory_and_poll_screens(tmp_path, qapp, tmp_home):
+    from PySide6.QtCore import QCoreApplication, QEvent, Qt
+    from noria.community import theories as th
+    from noria.core.config import Config
+    from noria.core.project import Project
+    from noria.ui.main_window import MainWindow
+    cfg = Config()
+    cfg.set("offer_tour", False)
+    cfg.set("projects_dir", str(tmp_path / "docs"))
+    p = Project.create(tmp_path / "docs", "Ensaio", template="book")
+    ch = p.manuscript.children(p.manuscript.books()[0]["id"])[0]["id"]
+    p.manuscript.save_content(ch, _html(["A porta tinha três luas.", "Ninguém sabia quem a abrira."]), "x")
+    cl.set_project_enabled(p, True)
+    wid = pub.create_work(p, "Luas", p.manuscript.books()[0]["id"])
+    pub.publish_new(p, wid, pub.compose(p, ch))
+    folder = p.folder
+    p.close()
+    w = MainWindow(cfg)
+    w.setWindowState(Qt.WindowState.WindowNoState)
+    w.resize(1366, 740)
+    w.show()
+    try:
+        w.open_project(folder)
+        ws = w.ws
+        ws.open_environment("community")
+        view = ws.current_view()
+        popm.create_population(view.store, 40, seed=2)
+        view.store.set_paused(False)
+        view.advance(72)
+        pu = view.store.publications()[0]
+        tuid = th.create(view.store, pu["work_uid"], "A porta é um portal", "As luas indicam outro mundo.",
+                         creator_kind="autor", publication_uid=pu["uid"])
+        for page in ("teorias", "capsulas", "enquetes"):
+            ws.open(("community", page))
+            assert "Comunidade simulada" in view.html.toPlainText()
+        ws.open(("community", "teoria", tuid))
+        assert "As luas indicam outro mundo." in view.html.toPlainText()
+        ws.open(("community", "status_teoria", tuid))
+        view.c_pos.setCurrentIndex(view.c_pos.findData("inconclusiva"))
+        view.c_body.setPlainText("Ainda não dá para saber.")
+        view._compose_send()
+        assert th.get(view.store, tuid)["status"] == "inconclusiva"
+        ws.open(("community", "nova_enquete"))
+        view.c_subject.setText("Quem abriu a porta?")
+        view.c_body.setPlainText("O conselho | politica\nUm fantasma | misterio")
+        view._compose_send()
+        assert th.polls(view.store)
+        view.link("acao:capsula")
+        assert view.page == "capsula"
     finally:
         w.close_project()
         w.close()

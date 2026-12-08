@@ -33,6 +33,8 @@ class AdvanceReport:
     jobs: int = 0
     jobs_skipped: int = 0
     signatures: int = 0
+    stances: int = 0
+    votes: int = 0
     notes: list[str] = field(default_factory=list)
 
     def summary(self) -> str:
@@ -44,6 +46,10 @@ class AdvanceReport:
             parts.append(f"{self.jobs_skipped} ficaram de fora pelo orçamento")
         if self.signatures:
             parts.append(f"{self.signatures} assinaturas em petições")
+        if self.stances:
+            parts.append(f"{self.stances} posições sobre teorias")
+        if self.votes:
+            parts.append(f"{self.votes} votos em enquetes")
         return ", ".join(parts) + "."
 
 
@@ -175,7 +181,12 @@ def advance(store: CommunityStore, hours: float) -> AdvanceReport:
             if schedule_job(store, "comentario", rd["uid"], p["uid"], _version_of(store, rd["uid"], p["uid"]), due):
                 rep.jobs += 1
         from .petitions import campaign_step
+        from .theories import poll_step, stance_step
         rep.signatures = campaign_step(store, rng, sim0, sim1)
+        rep.stances = stance_step(store, rng, sim0, sim1)
+        rep.votes = poll_step(store, rng, sim0, sim1)
+        if text_on:
+            rep.jobs += _schedule_theories(store, rng, sim0, sim1, max(0, budget - rep.jobs))
         if text_on:
             rep.jobs += _schedule_discussion(store, rng, sim0, sim1, max(0, budget - rep.jobs))
         store.set_sim_time(sim1)
@@ -343,4 +354,41 @@ def _schedule_discussion(store: CommunityStore, rng: random.Random, sim0: float,
                                    parent_uid=pt["uid"]):
                 n += 1
                 break
+    return n
+
+
+def _schedule_theories(store: CommunityStore, rng: random.Random, sim0: float, sim1: float, budget: int) -> int:
+    """Teóricos formulam hipóteses sobre o que leram; autores de teorias as revisitam depois de capítulos novos."""
+    from .generation import schedule_job
+    n = 0
+    # revisões: teoria antiga + publicação nova que o autor da teoria terminou depois de propô-la
+    for th in store.q("SELECT * FROM theories WHERE creator_uid IS NOT NULL AND status NOT IN ('abandonada', "
+                      "'confirmada', 'refutada') ORDER BY created_sim"):
+        if n >= budget:
+            return n
+        newer = store.one("SELECT rp.publication_uid, rp.version_uid FROM reader_progress rp JOIN publications p ON "
+                          "p.uid = rp.publication_uid WHERE rp.reader_uid = ? AND p.work_uid = ? AND rp.status = "
+                          "'concluido' AND rp.finished_sim > ? ORDER BY rp.finished_sim DESC LIMIT 1",
+                          (th["creator_uid"], th["work_uid"], th["created_sim"]))
+        if newer and newer[0] != th["publication_uid"]:
+            if schedule_job(store, "revisao_teoria", th["creator_uid"], newer[0], newer[1],
+                            sim0 + rng.uniform(0.3, 1.0) * (sim1 - sim0), parent_uid=th["uid"]):
+                n += 1
+    # teorias novas: leitores de mistério que terminaram algo neste intervalo
+    rows = store.q("SELECT rp.reader_uid, rp.publication_uid, rp.version_uid, r.traits, r.archetypes, r.tier FROM "
+                   "reader_progress rp JOIN readers r ON r.uid = rp.reader_uid WHERE rp.status = 'concluido' AND "
+                   "rp.finished_sim > ? AND rp.finished_sim <= ? AND r.tier IN ('A', 'B') ORDER BY rp.reader_uid",
+                   (sim0, sim1))
+    made = 0
+    for r in rows:
+        if n >= budget or made >= 2:
+            break
+        tr = json.loads(r["traits"])
+        archs = json.loads(r["archetypes"])
+        theorist = "teorico" in archs or "leitor_misterio" in archs or tr.get("misterio", 0) >= 70
+        if theorist and rng.random() < 0.35:
+            if schedule_job(store, "teoria", r["reader_uid"], r["publication_uid"], r["version_uid"],
+                            sim0 + rng.uniform(0.3, 1.0) * (sim1 - sim0)):
+                n += 1
+                made += 1
     return n

@@ -87,8 +87,8 @@ class Context:
 
 
 def build_context(store: CommunityStore, job: dict, budget_chars: int = CONTEXT_CHARS) -> Context:
-    if job["kind"] in ("post", "peticao"):
-        budget_chars = min(budget_chars, 5000)  # discussão: menos texto da obra, mais conversa
+    if job["kind"] in ("post", "peticao", "teoria", "revisao_teoria"):
+        budget_chars = min(budget_chars, 6000)  # discussão: menos texto da obra, mais conversa
     rd = get_reader(store, job["reader_uid"])
     prog = store.one("SELECT * FROM reader_progress WHERE reader_uid = ? AND publication_uid = ?",
                      (job["reader_uid"], job["publication_uid"]))
@@ -128,7 +128,7 @@ def build_context(store: CommunityStore, job: dict, budget_chars: int = CONTEXT_
                 break
         blocks = blocks[lo:hi + 1]
     numbered = "\n".join(f"[{i}] {b['text']}" for i, b in enumerate(blocks, 1))
-    if job["kind"] in ("post", "peticao"):
+    if job["kind"] in ("post", "peticao", "teoria", "revisao_teoria"):
         return _extra_context(store, job, rd, pub, work, blocks, numbered, partial)
     mems = store.q("SELECT text FROM reader_memories WHERE reader_uid = ? ORDER BY importance DESC, sim_time DESC "
                    "LIMIT 6", (rd["uid"],))
@@ -190,6 +190,8 @@ def parse(raw: str) -> dict:
 def validate(store: CommunityStore, job: dict, ctx: Context, raw: str):
     if job["kind"] == "peticao":
         return validate_petition(store, job, ctx, raw)
+    if job["kind"] in ("teoria", "revisao_teoria"):
+        return validate_theory(store, job, ctx, raw)
     return validate_comment(store, job, ctx, raw)
 
 
@@ -320,6 +322,8 @@ def persist(store: CommunityStore, job: dict, prop, model: str) -> str:
         return _persist_post(store, job, prop, model)
     if job["kind"] == "peticao":
         return _persist_petition(store, job, prop, model)
+    if job["kind"] in ("teoria", "revisao_teoria"):
+        return _persist_theory(store, job, prop, model)
     with store.tx():
         j = store.one("SELECT status FROM generation_jobs WHERE uid = ?", (job["uid"],))
         if j is None or j["status"] not in ("executando", "pendente"):
@@ -522,6 +526,22 @@ def _extra_context(store, job, rd, pub, work, blocks, numbered, partial) -> Cont
         lines.append(f"TÓPICO DO FÓRUM: “{th['title']}”\n{th['body']}\nMENSAGENS:\n{convo or '(nenhuma ainda)'}")
         lines.append("TAREFA: escreva a próxima mensagem deste perfil no tópico. Pode concordar, discordar, perguntar, "
                      "trazer um trecho ou fazer humor; não repita o que já foi dito.")
+    elif job["kind"] in ("teoria", "revisao_teoria"):
+        from . import theories
+        if job["kind"] == "teoria":
+            existing = theories.listing(store, work_uid=pub["work_uid"])
+            if existing:
+                lines.append("TEORIAS QUE JÁ EXISTEM (não repita):\n" + "\n".join(
+                    f"- {t['title']}: {t['hypothesis']}" for t in existing[-8:]))
+            lines.append("TAREFA: formule UMA teoria deste perfil sobre algo que ainda não foi explicado no que leu: "
+                         "uma pista, uma ambiguidade, uma lacuna. É uma hipótese, não um fato.")
+            system = SYSTEM_TEORIA
+        else:
+            th = theories.get(store, job["parent_uid"])
+            lines.append(f"SUA TEORIA (escrita antes): “{th['title']}” — {th['hypothesis']}")
+            lines.append("TAREFA: depois do que leu agora, diga se mantém, reforça, enfraquece ou abandona a teoria, "
+                         "e por quê. Pode continuar cético; não precisa acertar.")
+            system = SYSTEM_REVISAO
     else:
         existing = petitions.listing(store, work_uid=pub["work_uid"])
         if existing:
@@ -582,6 +602,77 @@ def _persist_petition(store: CommunityStore, job: dict, prop: dict, model: str) 
         store.x("INSERT INTO reader_memories (reader_uid, kind, text, source_uid, importance, sim_time, created_at) "
                 "VALUES (?, 'campanha', ?, ?, 0.8, ?, ?)", (job["reader_uid"], f"Criei a petição “{prop['title']}”.",
                                                            uid, job["due_sim"], now_iso()))
+        store.x("UPDATE generation_jobs SET status = 'concluido', model = ?, updated_at = ? WHERE uid = ?",
+                (model, now_iso(), job["uid"]))
+    return uid
+
+
+# ---- teorias -----------------------------------------------------------------------------------------
+SYSTEM_TEORIA = SYSTEM.split("6. Responda")[0] + """6. Responda apenas com JSON:
+{"titulo": "<nome curto da teoria>", "hipotese": "<o que você acha que é verdade, em 1 a 3 frases>",
+ "trecho": <número do trecho que sustenta a hipótese>, "citacao": "<frase copiada do trecho>",
+ "confianca": <0 a 100, o quanto você acredita>}"""
+SYSTEM_REVISAO = SYSTEM.split("6. Responda")[0] + """6. Responda apenas com JSON:
+{"posicao": "mantem|reforca|enfraquece|abandona", "motivo": "<por quê, com base no que leu>",
+ "trecho": <número do trecho ou null>, "citacao": "<frase copiada ou vazio>"}"""
+REVISION_MAP = {"mantem": "apoia", "reforca": "apoia", "enfraquece": "neutro", "abandona": "abandona"}
+
+
+def validate_theory(store: CommunityStore, job: dict, ctx: Context, raw: str) -> dict:
+    data = parse(raw)
+    if job["kind"] == "teoria":
+        title = str(data.get("titulo") or "").strip()
+        hyp = str(data.get("hipotese") or "").strip()
+        if not 4 <= len(title) <= 100 or not 15 <= len(hyp) <= 700:
+            raise ValueError("título ou hipótese fora do tamanho")
+        _check_spoiler_and_voice(store, job, title + " " + hyp)
+        anchor, quote = _check_quotes(ctx, data, hyp)
+        if anchor is None:
+            raise ValueError("teoria sem trecho que a sustente")
+        mine = _shingles(title + " " + hyp)
+        for r in store.q("SELECT title, hypothesis FROM theories WHERE work_uid = (SELECT work_uid FROM publications "
+                         "WHERE uid = ?)", (job["publication_uid"],)):
+            other = _shingles(r["title"] + " " + r["hypothesis"])
+            if mine and other and len(mine & other) / len(mine | other) > 0.5:
+                raise ValueError("já existe uma teoria quase igual")
+        try:
+            conf = max(0, min(100, int(data.get("confianca"))))
+        except (TypeError, ValueError):
+            conf = None
+        return {"title": title, "hypothesis": hyp, "anchor": anchor, "quote": quote, "confidence": conf}
+    pos = str(data.get("posicao") or "").strip().lower()
+    reason = str(data.get("motivo") or "").strip()
+    if pos not in REVISION_MAP or not 10 <= len(reason) <= 700:
+        raise ValueError("posição ou motivo inválidos")
+    _check_spoiler_and_voice(store, job, reason)
+    anchor, quote = _check_quotes(ctx, data, reason)
+    return {"stance": REVISION_MAP[pos], "reason": reason, "anchor": anchor, "quote": quote}
+
+
+def _persist_theory(store: CommunityStore, job: dict, prop: dict, model: str) -> str:
+    from . import theories
+    with store.tx():
+        j = store.one("SELECT status FROM generation_jobs WHERE uid = ?", (job["uid"],))
+        if j is None or j["status"] not in ("executando", "pendente"):
+            raise ValueError("trabalho cancelado")
+        pub = store.publication(job["publication_uid"])
+        ev = [{"version_uid": job["version_uid"], "block_uid": prop["anchor"]["uid"],
+               "kind": "citacao" if prop.get("quote") else "referencia",
+               "excerpt": prop.get("quote") or prop["anchor"]["text"][:160]}] if prop.get("anchor") else []
+        if job["kind"] == "teoria":
+            uid = theories.create(store, pub["work_uid"], prop["title"], prop["hypothesis"], creator_kind="leitor",
+                                  creator_uid=job["reader_uid"], publication_uid=pub["uid"], evidence=ev,
+                                  confidence=prop["confidence"], generator="modelo", model=model, job_uid=job["uid"],
+                                  sim=job["due_sim"])
+            memo = f"Propus a teoria “{prop['title']}”: {prop['hypothesis'][:160]}"
+        else:
+            uid = job["parent_uid"]
+            theories.set_stance(store, uid, job["reader_uid"], prop["stance"], prop["reason"], ev, "modelo",
+                                job["due_sim"])
+            memo = f"Revi minha teoria depois de “{pub['title']}”: {prop['reason'][:160]}"
+        store.x("INSERT INTO reader_memories (reader_uid, kind, text, publication_uid, version_uid, source_uid, "
+                "importance, sim_time, created_at) VALUES (?, 'teoria', ?, ?, ?, ?, 0.9, ?, ?)",
+                (job["reader_uid"], memo, pub["uid"], job["version_uid"], uid, job["due_sim"], now_iso()))
         store.x("UPDATE generation_jobs SET status = 'concluido', model = ?, updated_at = ? WHERE uid = ?",
                 (model, now_iso(), job["uid"]))
     return uid

@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
@@ -166,6 +166,50 @@ CREATE TABLE IF NOT EXISTS petition_links (
 """
 
 
+# versão 3: teorias, cápsulas do tempo e enquetes
+SCHEMA_V3 = """
+CREATE TABLE IF NOT EXISTS theories (
+    uid TEXT PRIMARY KEY, work_uid TEXT NOT NULL REFERENCES works_public(uid),
+    publication_uid TEXT REFERENCES publications(uid), creator_kind TEXT NOT NULL,
+    creator_uid TEXT REFERENCES readers(uid), title TEXT NOT NULL, hypothesis TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'aberta', status_reason TEXT NOT NULL DEFAULT '', status_source TEXT,
+    known_versions TEXT NOT NULL DEFAULT '[]', evidence TEXT NOT NULL DEFAULT '[]', confidence INTEGER,
+    created_sim REAL NOT NULL, updated_sim REAL NOT NULL, created_at TEXT NOT NULL,
+    generator TEXT NOT NULL DEFAULT 'autor', model TEXT NOT NULL DEFAULT '', job_uid TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_theories_work ON theories(work_uid, status);
+CREATE TABLE IF NOT EXISTS theory_stances (
+    id INTEGER PRIMARY KEY, theory_uid TEXT NOT NULL REFERENCES theories(uid),
+    reader_uid TEXT NOT NULL REFERENCES readers(uid), stance TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '',
+    evidence TEXT NOT NULL DEFAULT '[]', sim_time REAL NOT NULL, generator TEXT NOT NULL DEFAULT 'procedural'
+);
+CREATE INDEX IF NOT EXISTS idx_stances_theory ON theory_stances(theory_uid, reader_uid, sim_time);
+CREATE TABLE IF NOT EXISTS theory_status_log (
+    id INTEGER PRIMARY KEY, theory_uid TEXT NOT NULL REFERENCES theories(uid), status TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT '', source TEXT, by_kind TEXT NOT NULL, sim_time REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS time_capsules (
+    uid TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE, title TEXT NOT NULL, reason TEXT NOT NULL,
+    corpus TEXT NOT NULL, snapshot TEXT NOT NULL, sim_time REAL NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS polls (
+    uid TEXT PRIMARY KEY, work_uid TEXT NOT NULL REFERENCES works_public(uid),
+    publication_uid TEXT REFERENCES publications(uid), question TEXT NOT NULL, multiple INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'aberta', creator_kind TEXT NOT NULL DEFAULT 'autor', created_sim REAL NOT NULL,
+    closes_sim REAL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS poll_options (
+    uid TEXT PRIMARY KEY, poll_uid TEXT NOT NULL REFERENCES polls(uid), position INTEGER NOT NULL, label TEXT NOT NULL,
+    theme TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS poll_votes (
+    id INTEGER PRIMARY KEY, poll_uid TEXT NOT NULL REFERENCES polls(uid), option_uid TEXT NOT NULL REFERENCES poll_options(uid),
+    reader_uid TEXT NOT NULL REFERENCES readers(uid), sim_time REAL NOT NULL,
+    UNIQUE (poll_uid, reader_uid, option_uid)
+);
+"""
+
+
 class CommunityError(Exception):
     pass
 
@@ -201,6 +245,8 @@ class CommunityStore:
             self.conn.executescript("BEGIN IMMEDIATE;" + SCHEMA + "PRAGMA user_version = 1;COMMIT;")
         if v < 2:
             self.conn.executescript("BEGIN IMMEDIATE;" + SCHEMA_V2 + "PRAGMA user_version = 2;COMMIT;")
+        if v < 3:
+            self.conn.executescript("BEGIN IMMEDIATE;" + SCHEMA_V3 + "PRAGMA user_version = 3;COMMIT;")
 
     def close(self) -> None:
         try:
@@ -318,6 +364,8 @@ class CommunityStore:
 
     def _apply_version(self, d: dict[str, Any]) -> None:
         self._upsert_work(d["work"])
+        from .theories import capture_before_publication
+        capture_before_publication(self, d["version"]["uid"], d["version"]["title"])
         it, v = d["item"], d["version"]
         sim = self.sim_time()
         now = now_iso()
