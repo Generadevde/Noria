@@ -5,6 +5,31 @@
 Expansão opcional sobre o NÓRIA 1.0.0. Projetos continuam abrindo na 1.0.0 (o esquema principal não mudou).
 Detalhes e o que ainda falta: [docs/vivo/](docs/vivo/README.md).
 
+### Reformulação visual e de navegação (07/12/2026)
+- **Temas centralizados**: Literário, Nebulosa, Biblioteca clássica, Noturno, Luz, Sépia e Personalizado; um tema
+  para a escrita, outro para a comunidade e outro para a página de leitura; fontes, escala das letras e densidade.
+  Contraste conferido por teste. *Ver › Aparência e temas…*
+- **Barra geral com nomes** (recolhível; recolhe sozinha em telas pequenas) e Configurações num menu.
+- **Escrivaninha** como porta de entrada (reabre o último projeto nela): continuar escrevendo com o trecho onde
+  parou, ações rápidas, obras com capa e progresso, recentes, rascunhos livres; metas e backups recolhíveis.
+- **Editor**: botão Publicar sempre à vista, capítulo anterior/próximo (Ctrl+PgUp/PgDown), indicação de salvamento.
+- **Publicar** em um passo com prévia em página de livro e numeração; tipos prólogo, epílogo e texto livre.
+- **Modo leitura** em página de papel/sépia/noturno/claro, imersivo.
+- **Comunidade** reconstruída como plataforma social: cabeçalho próprio, navegação agrupada com favoritos, feed em
+  cartões com filtros, biblioteca e página da obra, leitura de livro com gaveta de discussão por trecho e
+  comentários gerais, fórum com fixados/populares/citações/moderação, perfis com avatares procedurais (inspetor
+  técnico separado), perfil do autor editável, notificações configuráveis com modo silencioso, painel do autor,
+  área de Simulação (ritmo natural/acelerado, população, IA, fila, consumo) e todos os módulos com apresentação
+  própria. Detalhes: [docs/vivo/05-reformulacao-visual.md](docs/vivo/05-reformulacao-visual.md).
+
+### Cultura do fandom (anexo)
+- Resenhas, dossiês com fontes por seção, memes, cenários “E se?” e mistérios (iceberg por obscuridade); ficção de
+  fã opcional. Sempre rotulados como não canônicos; citações conferidas no texto publicado; contexto limitado ao
+  que cada leitor terminou de ler.
+- Debates organizados e Power Scaling por rodadas, com votos (incluindo “evidência insuficiente”).
+- Wiki pública com afirmações citadas (fato × interpretação) e “até o capítulo X”.
+- Leituras coletivas, indicações entre leitores (descoberta registrada com origem), mensagens privadas e curtidas.
+
 ### Escrivaninha
 - Escrita livre com salvamento imediato, sem escolher universo/livro/capítulo; **Caixa de entrada** quando não há
   projeto aberto (é um projeto comum, com versões, backups e lixeira).

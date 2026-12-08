@@ -89,6 +89,25 @@ Os testes que usam “IA” rodam com `tests/fake_provider.py` (provedor determi
 | E27 queda durante assinatura | aprovado | `test_crash_mid_signature_keeps_integrity` |
 | E28 sem modelo | aprovado | `test_without_model_only_procedural` |
 | E29 desabilitar recurso | parcial (comunidade desligada não gera nada; sem chave por recurso) | — |
-| E30 interface | aprovado | capturas em `img/` |
+| E30 interface | aprovado | `test_ui_redesign.py` (todas as áreas com e sem dados, 1366×768 e 1920×1080) e capturas em `img/` |
 | E31 desempenho | aprovado (sem IA) | `medicoes/` |
 | E32 backup | parcial | T37 |
+
+## Reformulação visual e cultura do fandom (dezembro/2026)
+
+| Verificação | Estado | Evidência |
+|---|---|---|
+| Contraste legível em todos os temas e páginas de leitura | aprovado | `test_themes_are_legible_and_complete` |
+| Temas por ambiente, escala, personalizado, nomes antigos aceitos | aprovado | `test_environments_and_preferences` |
+| Aparência: prévia na hora, cancelar desfaz, salvar persiste | aprovado | `test_appearance_dialog_saves_and_cancel_restores` |
+| Barra geral com nomes/dicas, recolher, Escrivaninha cheia, editor com Publicar e anterior/próximo, leitura imersiva | aprovado | `test_navigation_desk_and_editor` |
+| Publicar em um passo, numeração, tipos novos | aprovado | `test_publish_dialog_one_step` |
+| Comunidade: todas as áreas com dados (1366×768 e 1920×1080), favoritos, grupos recolhíveis, curtidas, notificações e silêncio, gaveta de trecho e comentários gerais, tela cheia, mensagens, pesquisa, volta à Escrivaninha | aprovado | `test_community_pages_with_data` |
+| Comunidade vazia: nada quebra, nada é inventado | aprovado | `test_community_empty_states` |
+| Criações citadas, rotuladas e opcionais; citação inventada recusada | aprovado (provedor de QA) | `test_vivo_culture.py` |
+| Debates por rodadas com fontes e votos | aprovado (provedor de QA) | `test_debate_rounds_sources_and_votes` |
+| Wiki só com afirmações que têm fonte | aprovado (provedor de QA) | `test_wiki_claims_need_sources` |
+| Sessões, indicações e mensagens privadas | aprovado (provedor de QA) | `test_sessions_recommendations_and_private_messages` |
+| Contexto das criações só com o que o leitor terminou | aprovado | `test_creation_context_only_finished_publications` |
+| Qualidade real dos textos com o Qwen3 8B | não executado | depende do notebook do autor |
+

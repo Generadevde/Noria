@@ -1,0 +1,140 @@
+# NÓRIA VIVO — Reformulação visual, navegação e experiência
+
+Este documento registra o que foi feito a partir do pedido “Reformulação visual, navegação e experiência do
+usuário”, como cada item foi atendido, o que foi verificado e o que ficou de fora (com o motivo). Nenhum núcleo
+foi reconstruído: manuscritos, publicações congeladas, leitores, memórias e bancos continuam os mesmos.
+
+## 1. Auditoria (antes)
+
+- A comunidade tinha **três colunas permanentes** (barra geral do NÓRIA, menu interno e painel direito), páginas em
+  HTML simples, fonte pequena e aparência de formulário administrativo (veja as capturas antigas no histórico do
+  git, commit `7fee20f`).
+- Um único tema (escuro/claro) para tudo, com cores espalhadas em algumas telas.
+- A barra geral só tinha ícones; a Escrivaninha era uma lista com pouco aproveitamento do centro.
+- A leitura social parecia um documento sendo editado, com o painel de comentários sempre aberto.
+
+## 2. O que mudou
+
+### Sistema central de temas (`noria/ui/theme.py`)
+- Sete temas: **Literário** (carvão e bronze), **Nebulosa** (azul profundo e violeta), **Biblioteca clássica**,
+  **Noturno**, **Luz**, **Sépia** e **Personalizado** (fundo, superfícies, destaque e texto escolhidos pelo autor).
+- **Ambientes**: um tema para a escrita (o programa todo), outro para a comunidade (aplicado só na árvore da
+  comunidade) e um tema de **página de leitura** (papel, sépia, noturno, claro).
+- Fonte da interface, fonte dos títulos, fonte/tamanho/largura da leitura, **escala** das letras (85–140%) e
+  **densidade** (compacta, confortável, espaçosa). Tudo em *Ver › Aparência e temas…* (ou Configurações), com
+  prévia na hora; “Cancelar” devolve o que era; salvo em `config.json` (`aparencia`).
+- Nomes antigos (`dark`/`light`) continuam aceitos. Teste automático confere o **contraste** (texto principal ≥ 7:1,
+  secundário ≥ 3:1, texto do botão ≥ 3:1) em todos os temas.
+
+### Componentes reutilizáveis (`noria/ui/kit.py`)
+Cartões (social, destaque, mosaico, linha clicável), **avatares procedurais** (gradiente + sete padrões + iniciais,
+diferentes por semente), **capas tipográficas** geradas do título público, barras de progresso e de votação,
+estados vazios, cabeçalhos de seção, seletor segmentado (filtros), grade que quebra linha, página rolável com
+coluna de largura máxima e avisos discretos (“toast”). Ícones novos da Lucide (licença ISC), coloridos pelo
+ambiente.
+
+### Navegação principal
+- Barra geral **com nomes**: Escrivaninha, Manuscritos, Enciclopédia, Cronologia, Notas, Galeria, Publicações,
+  Comunidade, Pesquisa e Configurações (menu com Aparência, Preferências, Projeto, Painel do projeto, Backups e
+  Lixeira). Todos os itens têm dica explicativa.
+- Recolhe só para ícones com um clique (a escolha é lembrada) e **sozinha** quando o espaço aperta (1366×768 com os
+  dois painéis abertos).
+- A Escrivaninha, o modo leitura e a comunidade ocupam a tela toda: os painéis do projeto saem e **voltam como
+  estavam** ao sair.
+- Na comunidade a barra geral sai de cena; o botão **“← Escrivaninha”** fica sempre no cabeçalho.
+
+### Escrivaninha (porta de entrada)
+- Ao abrir o programa, o último projeto é reaberto **direto na Escrivaninha** (pode desligar em Preferências).
+- “Continuar escrevendo” com o fim do texto onde você parou, e ações: Escrita livre, Novo capítulo, Nova história,
+  Continuar um rascunho, Preparar publicação.
+- Obras com capa, capítulos, palavras e quanto já foi publicado; Textos recentes; Rascunhos livres (com
+  “Organizar”). Metas, backups e dados do projeto ficam numa área **recolhível**.
+
+### Editor
+- Botão **Publicar** sempre visível (primário), capítulo **anterior/próximo** (também Ctrl+PgUp/PgDown), indicação
+  de salvamento ao lado do contador, botão “Universo” que abre/fecha personagens e fatos ligados ao texto. Todos os
+  recursos anteriores preservados (modo foco, quadro de cenas, formatação, localizar…).
+
+### Publicação
+- Um passo só: título, obra, tipo e **numeração** já preenchidos a partir do manuscrito; **prévia em página de
+  livro** ao lado; “Publicar agora” ou “Guardar na fila”. Tipos novos: prólogo, epílogo e texto livre (além de
+  capítulo, conto, extra, parte, livro completo). Edições continuam congeladas.
+
+### Comunidade como plataforma social (`noria/ui/community/`)
+- **Cabeçalho próprio**: voltar à Escrivaninha, selo “Simulada · offline”, seletor de obra (quando há mais de uma),
+  pesquisa, relógio da simulação, avançar, gerar textos, pausar, **sino de notificações** e o **seu avatar**.
+- **Navegação interna** em grupos recolhíveis (Descobrir, Conversar, Participar, Cultura da comunidade,
+  Identidade), **favoritos** (clique direito ou estrela no topo da página) e modo só-ícones. Áreas novas entram por
+  registro (`AREAS` + `page_<chave>`), sem refazer a navegação.
+- **Início**: feed em cartões (publicações, comentários, tópicos, teorias, petições, debates, criações,
+  fã-clubes, enquetes, entrevistas, indicações) com filtros por assunto, por obra e por **recentes/relevantes**;
+  coluna lateral com números honestos (cadastrados × ativos × textos gerados) e “Esperando você”.
+- **Biblioteca** em cartões ou lista; **página da obra** com capa, capítulos, resenhas, comentários, discussões,
+  fã-clubes e leitores mais presentes (sinopse privada nunca é usada).
+- **Leitura social com cara de livro**: título da obra, número e título do capítulo, coluna central com tipografia
+  literária, separadores de cena, capítulo anterior/seguinte, barra de progresso, tema de leitura próprio, letra e
+  largura ajustáveis e **tela cheia** (Esc sai). Trechos comentados têm um **marcador discreto**; clicar num
+  parágrafo abre a **gaveta de discussão** daquele trecho (comentários, respostas aninhadas, curtidas, responder
+  como autor); “Comentários do capítulo” fica separado. A gaveta pode ser redimensionada (lembrada), fechada (a
+  leitura recupera o espaço) ou **destacada** numa janela.
+- **Fórum** com categorias, fixados, populares da semana, recentes, respostas encadeadas com citação, seguir
+  tópico, fixar/arquivar e **moderação** (ocultar/mostrar mensagens). O autor responde no próprio tópico.
+- **Perfis de leitor** com faixa, avatar, biografia, interesses em palavras (não números), estatísticas, abas
+  (atividade, comentários, teorias, contribuições, leituras). Traços, memória e parâmetros ficam no **Inspetor
+  técnico**, separado.
+- **Perfil do autor** editável (nome, usuário, biografia, avatar gerado ou imagem sua copiada para a pasta da
+  comunidade), comunicados, participações, declarações e respostas a petições. Selos diferenciam **opinião do
+  autor**, **declaração autoral**, **revelado oficialmente** e **publicado · canônico**.
+- Módulos com apresentação própria: Power Scaling e debates (lados A × B, rodadas, fontes, votação com “evidência
+  insuficiente”), petições (meta, progresso, organizador, apoiadores, contrapetições, resposta oficial), teorias
+  (pistas citadas, apoio, histórico), iceberg em camadas, fã-clubes com identidade visual, entrevistas em perguntas
+  e respostas, Wiki enciclopédica com referências e histórico, memes, resenhas com estrelas, dossiês por seção,
+  “E se?”, cápsulas antes × agora, leitura coletiva, mensagens privadas em conversa.
+- **Notificações** configuráveis (respostas, menções, tópicos, entrevistas, petições, discussões seguidas,
+  teorias, fã-clubes, processamento concluído), **modo silencioso** e “marcar tudo como visto”. Nenhuma cobrança:
+  sem punição por ausência e sem perda de progresso.
+- **Simulação**: relógio, avanço manual, **ritmo natural** (1 h por minuto) e **acelerado** (6 h por minuto) só com
+  a comunidade aberta e não pausada, pausa, população por camada, ativos × cadastrados × textos gerados, estado da
+  IA, fila, consumo (banco, modelo e memória do servidor da IA quando ligado) e histórico de avanços.
+- **Painel do autor**: petições sem resposta, perguntas de entrevista, respostas recentes a você, verbetes para
+  revisar, teorias mais discutidas e mistérios em aberto.
+
+## 3. Validação (seção 24 do pedido)
+
+| Pergunta | Resposta e evidência |
+|---|---|
+| Escrever e publicar sem vários menus? | Sim: “Publicar” no topo do editor → prévia → confirmar (`test_publish_dialog_one_step`, `test_navigation_desk_and_editor`). |
+| A comunidade parece uma plataforma social independente? | Cabeçalho, navegação e tema próprios; feed em cartões (capturas 07–21). |
+| Está claro como voltar à Escrivaninha? | Botão “← Escrivaninha” sempre visível; testado. |
+| Painéis laterais recolhíveis? | Barra geral, painéis do projeto, menu da comunidade e gaveta de discussão (testados). |
+| A leitura parece um livro? | Página de papel, tipografia literária, capítulos, progresso, tela cheia (captura 10). |
+| Comentários por trecho funcionam? | Sim, com marcador e gaveta; comentário geral separado (testes de leitura). |
+| O autor participa das discussões? | Comenta, responde, cita, curte, cria tópicos/comunicados, responde petições e entrevistas (testes). |
+| Perfis com identidade visual própria? | Avatares e faixas procedurais por semente, interesses em palavras (captura 17). |
+| Temas consistentes? | Um gerador de folha de estilos para todos; contraste testado em todos os temas. |
+| Legível em telas menores? | Testes e capturas em 1366×768; a barra geral se recolhe; colunas laterais só em telas largas; nomes que quebram linha em colunas estreitas. |
+| Dados anteriores preservados? | Nenhuma migração no projeto; comunidade só ganhou tabelas novas (versão 5, aditiva, com backup do sistema). |
+| Testes anteriores passam? | Sim: **97 testes** passando (os de interface foram atualizados para a nova tela, mantendo o que verificam). |
+| Projetos vazios e grandes? | Todas as áreas abrem sem leitores (`test_community_empty_states`) e com dados; medição com 5.000 perfis: 0,58 s por dia simulado, fora da tela. |
+| A geração congela o editor? | Não: geração e avanço de populações grandes rodam em threads próprias. |
+| Leitores acessam informação privada? | Não: a comunidade só recebe blocos publicados; criações e verbetes usam só o que cada leitor terminou de ler (testes de privacidade). |
+
+## 4. O que não foi feito (e por quê)
+
+- **Eventos, premiações, fanarts e rankings** não existem ainda; por isso **não aparecem** na navegação (pedido
+  explícito: não apresentar o que não está pronto). Entram pelo registro de áreas quando forem feitos.
+- A **qualidade real dos textos da IA** (Qwen3 8B) em português não foi avaliada aqui: o ambiente de
+  desenvolvimento não pode executar o modelo baixado. As capturas com textos usam o **provedor de QA** dos testes
+  (frases determinísticas como “Minha resenha 1325246313”), só para mostrar a interface preenchida.
+- Não há rolagem horizontal infinita nem animações pesadas, de propósito (legibilidade e desempenho).
+- Corretor ortográfico, grafo de relações, atualizador e instalador para Windows continuam no backlog
+  ([03-plano.md](03-plano.md)).
+
+## 5. Capturas
+
+Todas em `docs/vivo/img/` (1366×768; algumas também em 1920×1080), geradas por
+`python scripts/capturas.py --out pasta --size 1366x768 --qa-texts` num diretório temporário:
+01 início · 02 Escrivaninha · 03 editor · 04 modo leitura · 05 publicar · 06 publicações · 07 feed da comunidade ·
+08 biblioteca · 09 obra · 10 leitura social · 11 gaveta do trecho · 12 fórum · 13 tópico · 14 petição · 15 debate ·
+16 leitores · 17 perfil de leitor · 18 perfil do autor · 19 notificações · 20 simulação · 21 configurações ·
+22 aparência e temas.

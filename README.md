@@ -131,9 +131,21 @@ A lista completa está em **Ajuda › Atalhos de teclado**.
 
 ## NÓRIA VIVO (em desenvolvimento)
 
-Na branch `noria-vivo`: escrita livre e caixa de entrada, publicação local em edições congeladas e uma
-comunidade de leitores **fictícios**, simulada e offline (opcional), com IA local opcional. Veja
-[docs/vivo](docs/vivo/README.md) e o [registro de mudanças](CHANGELOG.md).
+Na branch `noria-vivo`: Escrivaninha como porta de entrada, escrita livre, publicação local em edições congeladas
+(um botão “Publicar” no editor, prévia e confirmar) e uma comunidade de leitores **fictícios**, simulada e
+offline (opcional), com cara de rede social literária: feed, biblioteca, leitura de livro com comentários por
+trecho, fórum, perfis, teorias, petições, debates e Power Scaling, Wiki dos fãs, criações rotuladas, mensagens e
+notificações. **Dois ambientes, duas atmosferas**: temas separados para escrever, para a comunidade e para a página
+de leitura (*Ver › Aparência e temas…*).
+
+IA local **com um clique**: *Ferramentas › IA local (baixar e ligar com um clique)…* baixa o llama.cpp oficial e o
+Qwen3 8B (cerca de 5 GB, licença Apache 2.0), confere o arquivo e liga só quando precisa, só neste computador.
+
+![Escrivaninha](docs/vivo/img/02-escrivaninha.png)
+![Comunidade](docs/vivo/img/07-comunidade-inicio.png)
+
+Veja [docs/vivo](docs/vivo/README.md), a [reformulação visual](docs/vivo/05-reformulacao-visual.md) e o
+[registro de mudanças](CHANGELOG.md).
 
 ## Documentação
 
@@ -145,7 +157,7 @@ comunidade de leitores **fictícios**, simulada e offline (opcional), com IA loc
 ```bash
 ./scripts/executar.sh                        # roda a partir do código (cria .venv na primeira vez)
 python -m pip install -r requirements-dev.txt
-QT_QPA_PLATFORM=offscreen python -m pytest   # 80 testes: núcleo, exportação, interface e a expansão NÓRIA VIVO
+QT_QPA_PLATFORM=offscreen python -m pytest   # 97 testes: núcleo, exportação, interface e a expansão NÓRIA VIVO
 ```
 
 Tecnologia: Python 3.10+, Qt 6 (PySide6), SQLite. Sem outras dependências.

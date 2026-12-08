@@ -165,3 +165,34 @@
 - **Comparar versões**: no histórico de versões, marque “Comparar com o texto atual”.
 - **Conselho editorial privado** (Ferramentas): com um servidor de IA local, analisa só o texto aberto (ou a seleção)
   e aponta trechos exatos, dizendo se é erro ou preferência. Nada é alterado sozinho.
+
+## 16. Aparência, navegação e os dois ambientes
+
+- **Ver › Aparência e temas…** (ou Configurações › Aparência): escolha um tema para **escrever**, outro para a
+  **comunidade** e outro para a **página de leitura**. Na aba “Personalizado” você monta suas cores; em “Fontes e
+  densidade”, a fonte da interface, o tamanho das letras (85–140%) e a densidade (compacta para telas pequenas).
+  As mudanças aparecem na hora; “Cancelar” desfaz.
+- **Barra geral** (à esquerda): Escrivaninha, Manuscritos, Enciclopédia, Cronologia, Notas, Galeria, Publicações,
+  Comunidade e Pesquisa; **Configurações** fica no rodapé (aparência, preferências, projeto, painel, backups e
+  lixeira). “Recolher” deixa só os ícones; em telas pequenas ela se recolhe sozinha.
+- **Escrivaninha**: ao abrir o NÓRIA, o último projeto volta direto nela (desligue em Preferências se preferir a
+  tela inicial). Dali você continua o último texto, começa uma escrita livre, um capítulo ou uma história, abre um
+  rascunho ou prepara uma publicação.
+- **Editor**: “Publicar” fica no topo; as setas ao lado do caminho levam ao capítulo anterior e ao próximo
+  (Ctrl+PgUp/Ctrl+PgDown); o botão de pessoas mostra personagens e fatos ligados ao texto.
+
+## 17. Comunidade como rede social
+
+- O cabeçalho da comunidade tem **← Escrivaninha** (volta à escrita), o selo **Simulada · offline**, a pesquisa, o
+  relógio da simulação, **Avançar**, **Gerar textos** (quando há fila), **Pausar**, o **sino** e o seu avatar.
+- O menu da esquerda agrupa tudo em Descobrir, Conversar, Participar, Cultura e Identidade. Clique no nome do grupo
+  para recolher; clique direito numa área (ou na estrela da página) para **favoritar**.
+- **Leitura**: abra uma obra na Biblioteca e escolha o capítulo. Clique num parágrafo para abrir a discussão daquele
+  trecho na gaveta da direita; “Comentários do capítulo” abre os comentários gerais. “Aa” muda o papel e a letra; o
+  botão de tela cheia esconde tudo (Esc volta).
+- **Seu perfil**: “Meu perfil › Editar perfil” muda nome, usuário, biografia e avatar. Suas opiniões aparecem como
+  opinião; confirmações de teorias e respostas oficiais aparecem como declaração autoral.
+- **Simulação**: avance o tempo à mão ou escolha o ritmo natural (1 hora por minuto) ou acelerado (6 horas por
+  minuto) — só corre com a comunidade aberta e não pausada.
+- **Notificações**: escolha o que quer receber em Configurações; o modo silencioso desliga avisos e contador.
+
