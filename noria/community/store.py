@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
@@ -114,6 +114,58 @@ CREATE INDEX IF NOT EXISTS idx_activity_time ON activity_log(sim_time);
 """
 
 
+# versão 2: fórum e petições (anexo de expansão comunitária)
+SCHEMA_V2 = """
+CREATE TABLE IF NOT EXISTS threads (
+    uid TEXT PRIMARY KEY, work_uid TEXT NOT NULL REFERENCES works_public(uid),
+    publication_uid TEXT REFERENCES publications(uid), title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'conversa', author_kind TEXT NOT NULL, reader_uid TEXT REFERENCES readers(uid),
+    status TEXT NOT NULL DEFAULT 'aberto', origin_kind TEXT NOT NULL DEFAULT '', origin_uid TEXT,
+    created_sim REAL NOT NULL, last_sim REAL NOT NULL, created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_threads_work ON threads(work_uid, last_sim);
+CREATE TABLE IF NOT EXISTS posts (
+    uid TEXT PRIMARY KEY, thread_uid TEXT NOT NULL REFERENCES threads(uid), author_kind TEXT NOT NULL,
+    reader_uid TEXT REFERENCES readers(uid), parent_uid TEXT REFERENCES posts(uid), body TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'post', evidence TEXT NOT NULL DEFAULT '[]', sim_time REAL NOT NULL,
+    created_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'visivel', generator TEXT NOT NULL,
+    model TEXT NOT NULL DEFAULT '', job_uid TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_posts_thread ON posts(thread_uid, sim_time);
+CREATE TABLE IF NOT EXISTS petitions (
+    uid TEXT PRIMARY KEY, work_uid TEXT NOT NULL REFERENCES works_public(uid),
+    publication_uid TEXT REFERENCES publications(uid), creator_kind TEXT NOT NULL,
+    creator_uid TEXT REFERENCES readers(uid), title TEXT NOT NULL, request TEXT NOT NULL,
+    justification TEXT NOT NULL DEFAULT '', category TEXT NOT NULL, goal INTEGER, status TEXT NOT NULL,
+    author_position TEXT NOT NULL DEFAULT 'sem_resposta', revision INTEGER NOT NULL DEFAULT 1,
+    origin_kind TEXT NOT NULL DEFAULT '', origin_uid TEXT, thread_uid TEXT REFERENCES threads(uid),
+    evidence TEXT NOT NULL DEFAULT '[]', created_sim REAL NOT NULL, deadline_sim REAL, updated_sim REAL NOT NULL,
+    created_at TEXT NOT NULL, generator TEXT NOT NULL DEFAULT 'autor', model TEXT NOT NULL DEFAULT '', job_uid TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_petitions_work ON petitions(work_uid, status);
+CREATE TABLE IF NOT EXISTS petition_revisions (
+    id INTEGER PRIMARY KEY, petition_uid TEXT NOT NULL REFERENCES petitions(uid), revision INTEGER NOT NULL,
+    title TEXT NOT NULL, request TEXT NOT NULL, justification TEXT NOT NULL, goal INTEGER,
+    substantial INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', sim_time REAL NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS petition_signatures (
+    id INTEGER PRIMARY KEY, petition_uid TEXT NOT NULL REFERENCES petitions(uid), revision INTEGER NOT NULL,
+    reader_uid TEXT NOT NULL REFERENCES readers(uid), signed_sim REAL NOT NULL, discovered_via TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT '', withdrawn_sim REAL,
+    UNIQUE (petition_uid, revision, reader_uid)
+);
+CREATE INDEX IF NOT EXISTS idx_signatures_pet ON petition_signatures(petition_uid, revision);
+CREATE TABLE IF NOT EXISTS petition_responses (
+    id INTEGER PRIMARY KEY, petition_uid TEXT NOT NULL REFERENCES petitions(uid), position TEXT NOT NULL,
+    text TEXT NOT NULL DEFAULT '', public INTEGER NOT NULL DEFAULT 1, sim_time REAL NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS petition_links (
+    id INTEGER PRIMARY KEY, a_uid TEXT NOT NULL, b_uid TEXT NOT NULL, kind TEXT NOT NULL, created_at TEXT NOT NULL,
+    UNIQUE (a_uid, b_uid, kind)
+);
+"""
+
+
 class CommunityError(Exception):
     pass
 
@@ -146,7 +198,9 @@ class CommunityStore:
         if v > SCHEMA_VERSION:
             raise CommunityError("Esta comunidade foi criada por uma versão mais nova do NÓRIA.")
         if v < 1:
-            self.conn.executescript("BEGIN IMMEDIATE;" + SCHEMA + f"PRAGMA user_version = {SCHEMA_VERSION};COMMIT;")
+            self.conn.executescript("BEGIN IMMEDIATE;" + SCHEMA + "PRAGMA user_version = 1;COMMIT;")
+        if v < 2:
+            self.conn.executescript("BEGIN IMMEDIATE;" + SCHEMA_V2 + "PRAGMA user_version = 2;COMMIT;")
 
     def close(self) -> None:
         try:

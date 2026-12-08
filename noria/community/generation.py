@@ -47,9 +47,9 @@ def _norm(s: str) -> str:
 
 # ---- fila --------------------------------------------------------------------------------
 def schedule_job(store: CommunityStore, kind: str, reader_uid: str, pub_uid: str, version_uid: str, due_sim: float,
-                 parent_uid: str | None = None) -> bool:
+                 parent_uid: str | None = None, key_suffix: str = "") -> bool:
     """Agenda um texto a gerar. A chave impede duplicar o mesmo pedido (retry, clique duplo, queda)."""
-    key = f"{kind}:{reader_uid}:{version_uid}:{parent_uid or ''}"
+    key = f"{kind}:{reader_uid}:{version_uid}:{parent_uid or ''}:{key_suffix}"
     cur = store.x("INSERT OR IGNORE INTO generation_jobs (uid, key, kind, reader_uid, publication_uid, version_uid, "
                   "parent_uid, due_sim, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                   (store.new_uid(), key, kind, reader_uid, pub_uid, version_uid, parent_uid, due_sim, now_iso(),
@@ -87,6 +87,8 @@ class Context:
 
 
 def build_context(store: CommunityStore, job: dict, budget_chars: int = CONTEXT_CHARS) -> Context:
+    if job["kind"] in ("post", "peticao"):
+        budget_chars = min(budget_chars, 5000)  # discussão: menos texto da obra, mais conversa
     rd = get_reader(store, job["reader_uid"])
     prog = store.one("SELECT * FROM reader_progress WHERE reader_uid = ? AND publication_uid = ?",
                      (job["reader_uid"], job["publication_uid"]))
@@ -97,7 +99,7 @@ def build_context(store: CommunityStore, job: dict, budget_chars: int = CONTEXT_
     read_upto = int(prog["total"]) if prog["status"] == "concluido" else int(prog["read_upto"])
     blocks = store.blocks(job["version_uid"], read_upto)
     parent = None
-    if job["parent_uid"]:
+    if job["parent_uid"] and job["kind"] in ("comentario", "resposta"):
         parent = store.one("SELECT * FROM comments WHERE uid = ?", (job["parent_uid"],))
     # cabe tudo? senão, uma janela contínua (comentário de trecho), marcada como leitura parcial
     total = sum(len(b["text"]) for b in blocks)
@@ -126,6 +128,8 @@ def build_context(store: CommunityStore, job: dict, budget_chars: int = CONTEXT_
                 break
         blocks = blocks[lo:hi + 1]
     numbered = "\n".join(f"[{i}] {b['text']}" for i, b in enumerate(blocks, 1))
+    if job["kind"] in ("post", "peticao"):
+        return _extra_context(store, job, rd, pub, work, blocks, numbered, partial)
     mems = store.q("SELECT text FROM reader_memories WHERE reader_uid = ? ORDER BY importance DESC, sim_time DESC "
                    "LIMIT 6", (rd["uid"],))
     block_ids = {b["uid"] for b in store.blocks(job["version_uid"], read_upto)}
@@ -183,7 +187,72 @@ def parse(raw: str) -> dict:
     return data
 
 
-def validate(store: CommunityStore, job: dict, ctx: Context, raw: str) -> Proposal:
+def validate(store: CommunityStore, job: dict, ctx: Context, raw: str):
+    if job["kind"] == "peticao":
+        return validate_petition(store, job, ctx, raw)
+    return validate_comment(store, job, ctx, raw)
+
+
+def _check_quotes(ctx: Context, data: dict, body: str) -> tuple[dict | None, str]:
+    anchor = None
+    t = data.get("trecho")
+    if t not in (None, "", "null"):
+        try:
+            i = int(t)
+        except (TypeError, ValueError):
+            raise ValueError("número de trecho inválido") from None
+        if not 1 <= i <= len(ctx.blocks):
+            raise ValueError("trecho fora do que o leitor leu")
+        anchor = ctx.blocks[i - 1]
+    quote = str(data.get("citacao") or "").strip().strip("“”\"«»")
+    pool = [b["text"] for b in ctx.blocks]
+    if quote:
+        targets = [anchor["text"]] if anchor else pool
+        if not any(_norm(quote) in _norm(tx) for tx in targets):
+            raise ValueError("citação que não existe no texto")
+        if anchor is None:
+            anchor = next(b for b in ctx.blocks if _norm(quote) in _norm(b["text"]))
+    allowed = pool + [c.get("body", "") for c in ctx.visible_comments]
+    for m in QUOTE_RE.finditer(body):
+        q = m.group(1)
+        if len(q.split()) >= 4 and not any(_norm(q) in _norm(tx) for tx in allowed):
+            raise ValueError("o comentário cita uma frase que não existe")
+    return anchor, quote
+
+
+def _check_spoiler_and_voice(store: CommunityStore, job: dict, text: str) -> None:
+    low = _norm(text)
+    if any(bad in low for bad in BANNED):
+        raise ValueError("o texto fala de si como IA ou vaza instruções")
+    unread = store.q("SELECT p.title FROM publications p WHERE p.status = 'publicada' AND NOT EXISTS (SELECT 1 FROM "
+                     "reader_progress rp WHERE rp.publication_uid = p.uid AND rp.reader_uid = ?)", (job["reader_uid"],))
+    for r in unread:
+        if len(r["title"]) >= 6 and _norm(r["title"]) in low:
+            raise ValueError("menciona algo que este leitor ainda não leu")
+
+
+def validate_petition(store: CommunityStore, job: dict, ctx: Context, raw: str) -> dict:
+    from .petitions import CATEGORIES
+    data = parse(raw)
+    title = str(data.get("titulo") or "").strip()
+    request = str(data.get("pedido") or "").strip()
+    just = str(data.get("justificativa") or "").strip()
+    if not 6 <= len(title) <= 100 or not 15 <= len(request) <= 500:
+        raise ValueError("título ou pedido fora do tamanho")
+    _check_spoiler_and_voice(store, job, " ".join((title, request, just)))
+    anchor, quote = _check_quotes(ctx, data, just)
+    mine = _shingles(title + " " + request)
+    for r in store.q("SELECT title, request FROM petitions WHERE work_uid = (SELECT work_uid FROM publications WHERE "
+                     "uid = ?)", (job["publication_uid"],)):
+        other = _shingles(r["title"] + " " + r["request"])
+        if mine and other and len(mine & other) / len(mine | other) > 0.5:
+            raise ValueError("já existe uma petição quase igual")
+    cat = str(data.get("categoria") or "outro")
+    return {"title": title, "request": request, "justification": just[:1500],
+            "category": cat if cat in CATEGORIES else "outro", "anchor": anchor, "quote": quote}
+
+
+def validate_comment(store: CommunityStore, job: dict, ctx: Context, raw: str) -> Proposal:
     data = parse(raw)
     body = str(data.get("texto") or "").strip()
     if not 12 <= len(body) <= 1200:
@@ -222,8 +291,12 @@ def validate(store: CommunityStore, job: dict, ctx: Context, raw: str) -> Propos
             raise ValueError("menciona algo que este leitor ainda não leu")
     # duplicata: muito parecido com outro comentário da mesma publicação
     mine = _shingles(body)
-    for c in store.q("SELECT body FROM comments WHERE publication_uid = ? AND status = 'visivel'",
-                     (job["publication_uid"],)):
+    if job["kind"] == "post":
+        others = store.q("SELECT body FROM posts WHERE thread_uid = ? AND status = 'visivel'", (job["parent_uid"],))
+    else:
+        others = store.q("SELECT body FROM comments WHERE publication_uid = ? AND status = 'visivel'",
+                         (job["publication_uid"],))
+    for c in others:
         other = _shingles(c["body"])
         if mine and other and len(mine & other) / len(mine | other) > 0.6:
             raise ValueError("repete um comentário que já existe")
@@ -241,8 +314,12 @@ def _shingles(text: str) -> set[tuple[str, ...]]:
 
 
 # ---- persistência ---------------------------------------------------------------------------
-def persist(store: CommunityStore, job: dict, prop: Proposal, model: str) -> str:
-    """Grava o comentário e suas consequências numa transação, revalidando permissão e versão."""
+def persist(store: CommunityStore, job: dict, prop, model: str) -> str:
+    """Grava o resultado e suas consequências numa transação, revalidando permissão e versão."""
+    if job["kind"] == "post":
+        return _persist_post(store, job, prop, model)
+    if job["kind"] == "peticao":
+        return _persist_petition(store, job, prop, model)
     with store.tx():
         j = store.one("SELECT status FROM generation_jobs WHERE uid = ?", (job["uid"],))
         if j is None or j["status"] not in ("executando", "pendente"):
@@ -414,3 +491,97 @@ def author_comment(store: CommunityStore, pub_uid: str, version_uid: str, body: 
 def hide_comment(store: CommunityStore, uid: str, hidden: bool = True) -> None:
     """Ocultar preserva o registro e as respostas (nada de autoria trocada)."""
     store.x("UPDATE comments SET status = ? WHERE uid = ?", ("oculto" if hidden else "visivel", uid))
+
+
+# ---- fórum e petições ---------------------------------------------------------------------------------
+SYSTEM_PETICAO = SYSTEM.split("6. Responda")[0] + """6. Você vai propor uma PETIÇÃO de fã: um pedido coletivo ao autor (história paralela, extra, entrevista,
+   aprofundar personagem, esclarecer mistério…). É uma sugestão, nunca uma ordem sobre a história.
+   Baseie a justificativa no que leu. Responda apenas com JSON:
+{"titulo": "<título curto>", "pedido": "<o que exatamente vocês pedem>", "justificativa": "<por quê, com base no que leu>",
+ "categoria": "historia_paralela|personagem|retorno|entrevista|misterio|extra|duelo|material|retrospectiva|mapa|outro",
+ "trecho": <número do trecho que sustenta o pedido ou null>, "citacao": "<frase copiada ou vazio>"}"""
+
+
+def _extra_context(store, job, rd, pub, work, blocks, numbered, partial) -> Context:
+    from . import forum, petitions
+    lines = [f"PERFIL: {describe(rd)}", f"Bio: {rd['bio']}", f"OBRA: {work['title'] if work else ''}"]
+    mems = store.q("SELECT text FROM reader_memories WHERE reader_uid = ? ORDER BY importance DESC, sim_time DESC "
+                   "LIMIT 6", (rd["uid"],))
+    if mems:
+        lines.append("LEMBRANÇAS DO PERFIL:\n" + "\n".join(f"- {m['text']}" for m in mems))
+    lines.append("TRECHOS QUE VOCÊ LEU (texto publicado, numerado):\n<<<\n" + numbered + "\n>>>")
+    visible: list[dict] = []
+    system = SYSTEM
+    if job["kind"] == "post":
+        th = forum.thread(store, job["parent_uid"])
+        ps = [p for p in forum.posts(store, job["parent_uid"]) if p["status"] == "visivel"
+              and p["sim_time"] <= job["due_sim"]][-8:]
+        visible = [{"body": th["body"]}] + [{"body": p["body"]} for p in ps]
+        convo = "\n".join(f"- {'(autor da obra)' if p['author_kind'] == 'autor' else '@' + (p['handle'] or '?')}: "
+                          f"{p['body']}" for p in ps)
+        lines.append(f"TÓPICO DO FÓRUM: “{th['title']}”\n{th['body']}\nMENSAGENS:\n{convo or '(nenhuma ainda)'}")
+        lines.append("TAREFA: escreva a próxima mensagem deste perfil no tópico. Pode concordar, discordar, perguntar, "
+                     "trazer um trecho ou fazer humor; não repita o que já foi dito.")
+    else:
+        existing = petitions.listing(store, work_uid=pub["work_uid"])
+        if existing:
+            lines.append("PETIÇÕES QUE JÁ EXISTEM (não repita):\n" + "\n".join(
+                f"- {p['title']}: {p['request']}" for p in existing[:8]))
+        if job["parent_uid"]:
+            orig = petitions.get(store, job["parent_uid"])
+            lines.append(f"VOCÊ DISCORDA desta petição e vai propor uma alternativa (contrapetição): “{orig['title']}” — "
+                         f"{orig['request']}")
+        lines.append("TAREFA: proponha uma petição que este perfil realmente faria, a partir do que leu.")
+        system = SYSTEM_PETICAO
+    if partial:
+        lines.append("Você está vendo só uma parte do que leu.")
+    return Context([{"role": "system", "content": system}, {"role": "user", "content": "\n\n".join(lines)}],
+                   blocks, visible, partial)
+
+
+def _persist_post(store: CommunityStore, job: dict, prop: Proposal, model: str) -> str:
+    from . import forum
+    with store.tx():
+        j = store.one("SELECT status FROM generation_jobs WHERE uid = ?", (job["uid"],))
+        if j is None or j["status"] not in ("executando", "pendente"):
+            raise ValueError("trabalho cancelado")
+        th = forum.thread(store, job["parent_uid"])
+        if not th or th["status"] == "arquivado":
+            raise ValueError("tópico arquivado durante a geração")
+        ev = [{"version_uid": job["version_uid"], "block_uid": prop.anchor["uid"],
+               "kind": "citacao" if prop.quote else "referencia"}] if prop.anchor else []
+        uid = forum.add_post(store, job["parent_uid"], prop.body, author_kind="leitor", reader_uid=job["reader_uid"],
+                             generator="modelo", model=model, job_uid=job["uid"], evidence=ev, sim=job["due_sim"])
+        store.x("INSERT INTO reader_memories (reader_uid, kind, text, source_uid, importance, sim_time, created_at) "
+                "VALUES (?, 'opiniao', ?, ?, 0.5, ?, ?)", (job["reader_uid"], prop.memory or
+                                                          f"No fórum, sobre “{th['title']}”: {prop.body[:140]}",
+                                                          uid, job["due_sim"], now_iso()))
+        if th["reader_uid"] and th["reader_uid"] != job["reader_uid"]:
+            store.x("INSERT INTO social_edges (a_uid, b_uid, kind, weight, updated_sim) VALUES (?, ?, 'conversou', 1, ?) "
+                    "ON CONFLICT(a_uid, b_uid, kind) DO UPDATE SET weight = weight + 1", (job["reader_uid"],
+                                                                                         th["reader_uid"], job["due_sim"]))
+        store.x("UPDATE generation_jobs SET status = 'concluido', model = ?, updated_at = ? WHERE uid = ?",
+                (model, now_iso(), job["uid"]))
+    return uid
+
+
+def _persist_petition(store: CommunityStore, job: dict, prop: dict, model: str) -> str:
+    from . import petitions
+    with store.tx():
+        j = store.one("SELECT status FROM generation_jobs WHERE uid = ?", (job["uid"],))
+        if j is None or j["status"] not in ("executando", "pendente"):
+            raise ValueError("trabalho cancelado")
+        pub = store.publication(job["publication_uid"])
+        ev = [{"version_uid": job["version_uid"], "block_uid": prop["anchor"]["uid"],
+               "kind": "citacao" if prop["quote"] else "referencia"}] if prop["anchor"] else []
+        origin_kind, origin_uid = ("contrapeticao", job["parent_uid"]) if job["parent_uid"] else ("leitura", pub["uid"])
+        uid = petitions.create(store, pub["work_uid"], prop["title"], prop["request"], prop["justification"],
+                               category=prop["category"], creator_kind="leitor", creator_uid=job["reader_uid"],
+                               publication_uid=pub["uid"], origin_kind=origin_kind, origin_uid=origin_uid, evidence=ev,
+                               generator="modelo", model=model, job_uid=job["uid"], sim=job["due_sim"])
+        store.x("INSERT INTO reader_memories (reader_uid, kind, text, source_uid, importance, sim_time, created_at) "
+                "VALUES (?, 'campanha', ?, ?, 0.8, ?, ?)", (job["reader_uid"], f"Criei a petição “{prop['title']}”.",
+                                                           uid, job["due_sim"], now_iso()))
+        store.x("UPDATE generation_jobs SET status = 'concluido', model = ?, updated_at = ? WHERE uid = ?",
+                (model, now_iso(), job["uid"]))
+    return uid

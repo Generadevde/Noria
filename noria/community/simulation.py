@@ -32,6 +32,7 @@ class AdvanceReport:
     reactions: int = 0
     jobs: int = 0
     jobs_skipped: int = 0
+    signatures: int = 0
     notes: list[str] = field(default_factory=list)
 
     def summary(self) -> str:
@@ -41,6 +42,8 @@ class AdvanceReport:
             parts.append(f"{self.jobs} comentários na fila de geração")
         if self.jobs_skipped:
             parts.append(f"{self.jobs_skipped} ficaram de fora pelo orçamento")
+        if self.signatures:
+            parts.append(f"{self.signatures} assinaturas em petições")
         return ", ".join(parts) + "."
 
 
@@ -163,13 +166,18 @@ def advance(store: CommunityStore, hours: float) -> AdvanceReport:
         # comentários: orçamento por avanço; o que passar do limite NÃO é inventado nem enfileirado
         job_candidates.sort(key=lambda c: c[0])
         from .generation import schedule_job
+        # o autor participa de verdade: responder a ele vem antes de comentários novos
+        rep.jobs += _schedule_replies_to_author(store, rng, sim0, sim1, budget) if text_on else 0
         for _prio, rd, p, due in job_candidates:
             if rep.jobs >= budget:
                 rep.jobs_skipped += 1
                 continue
             if schedule_job(store, "comentario", rd["uid"], p["uid"], _version_of(store, rd["uid"], p["uid"]), due):
                 rep.jobs += 1
-        rep.jobs += _schedule_replies_to_author(store, rng, sim0, sim1, max(0, budget - rep.jobs)) if text_on else 0
+        from .petitions import campaign_step
+        rep.signatures = campaign_step(store, rng, sim0, sim1)
+        if text_on:
+            rep.jobs += _schedule_discussion(store, rng, sim0, sim1, max(0, budget - rep.jobs))
         store.set_sim_time(sim1)
         store.log(sim1, "avanco", None, None, f"{hours:g} h · " + rep.summary())
     return rep
@@ -204,10 +212,10 @@ def _schedule_replies_to_author(store: CommunityStore, rng: random.Random, sim0:
         eligible = knowers(store, c["publication_uid"], c["version_uid"], c["anchor_block"])
         eligible = [r for r in eligible if r["tier"] in ("A", "B")]
         rng.shuffle(eligible)
-        for rd in eligible[:2]:
+        for i, rd in enumerate(eligible[:3]):
             if n >= budget:
                 break
-            if rng.random() < 0.35 + rd["traits"].get("sociabilidade", 50) / 200:
+            if rng.random() < (0.6 if i == 0 else 0.3) + rd["traits"].get("sociabilidade", 50) / 250:
                 if schedule_job(store, "resposta", rd["uid"], c["publication_uid"], c["version_uid"],
                                 sim0 + rng.uniform(0.2, 0.9) * (sim1 - sim0), parent_uid=c["uid"]):
                     n += 1
@@ -246,3 +254,93 @@ def reaction_counts(store: CommunityStore, target_uid: str) -> dict[str, int]:
 
 def set_setting(store: CommunityStore, key: str, value: Any) -> None:
     store.set_meta(key, value if not isinstance(value, (dict, list)) else json.dumps(value))
+
+
+def _reader_version(store: CommunityStore, reader_uid: str, work_uid: str, pub_uid: str | None) -> tuple[str, str] | None:
+    """(publicação, edição) que o leitor terminou — base do que ele pode citar numa discussão."""
+    if pub_uid:
+        r = store.one("SELECT publication_uid, version_uid FROM reader_progress WHERE reader_uid = ? AND "
+                      "publication_uid = ? AND status = 'concluido'", (reader_uid, pub_uid))
+    else:
+        r = store.one("SELECT rp.publication_uid, rp.version_uid FROM reader_progress rp JOIN publications p ON "
+                      "p.uid = rp.publication_uid WHERE rp.reader_uid = ? AND p.work_uid = ? AND rp.status = 'concluido' "
+                      "ORDER BY p.ordinal DESC LIMIT 1", (reader_uid, work_uid))
+    return (r[0], r[1]) if r else None
+
+
+def _schedule_discussion(store: CommunityStore, rng: random.Random, sim0: float, sim1: float, budget: int) -> int:
+    """Fórum e petições: continua conversas existentes antes de abrir coisas novas; tudo com orçamento."""
+    from . import forum
+    from .generation import schedule_job
+    n = 0
+    hours = (sim1 - sim0) / 3600
+    for th in store.q("SELECT * FROM threads WHERE status != 'arquivado' AND last_sim >= ? ORDER BY last_sim DESC",
+                      (sim0 - 7 * 86400,)):
+        if n >= budget:
+            return n
+        posts = store.q("SELECT author_kind, reader_uid, generator FROM posts WHERE thread_uid = ? AND status = 'visivel' "
+                        "ORDER BY sim_time", (th["uid"],))
+        generated = sum(1 for x in posts if x["generator"] == "modelo")
+        if generated >= 10:
+            continue  # tópico já rendeu: a conversa pode terminar naturalmente
+        last_author = bool(posts) and posts[-1]["author_kind"] == "autor" or (not posts and th["author_kind"] == "autor")
+        p_go = 0.9 if last_author else 0.25 * min(1.0, hours / 24 + 0.2)
+        if rng.random() >= p_go:
+            continue
+        cands = [u for u in forum.eligible_readers(store, th["uid"])
+                 if u != (posts[-1]["reader_uid"] if posts else th["reader_uid"])]
+        rows = {r["uid"]: decode(r) for r in store.q("SELECT * FROM readers WHERE tier IN ('A', 'B') AND active = 1")}
+        cands = [u for u in cands if u in rows]
+        rng.shuffle(cands)
+        for u in cands[: (2 if last_author else 1)]:
+            rv = _reader_version(store, u, th["work_uid"], th["publication_uid"])
+            if rv and n < budget and schedule_job(store, "post", u, rv[0], rv[1],
+                                                  sim0 + rng.uniform(0.1, 1.0) * (sim1 - sim0),
+                                                  parent_uid=th["uid"], key_suffix=str(len(posts))):
+                n += 1
+    # petições: só de quem já demonstrou interesse (comentou) e com limite por obra
+    if n < budget and rng.random() < min(0.6, 0.15 * hours / 24 + 0.05):
+        for w in store.q("SELECT uid FROM works_public"):
+            open_n = store.val("SELECT COUNT(*) FROM petitions WHERE work_uid = ? AND status IN ('aberta', "
+                               "'meta_atingida')", (w["uid"],), 0)
+            if open_n >= 3:
+                continue
+            # interesse demonstrado: comentou, postou ou reagiu com emoção/curiosidade a esta obra
+            authors = store.q(
+                "SELECT DISTINCT x.reader_uid FROM (SELECT c.reader_uid FROM comments c JOIN publications p ON p.uid = "
+                "c.publication_uid WHERE p.work_uid = ?1 AND c.author_kind = 'leitor' UNION SELECT po.reader_uid FROM "
+                "posts po JOIN threads t ON t.uid = po.thread_uid WHERE t.work_uid = ?1 AND po.author_kind = 'leitor' "
+                "UNION SELECT re.reader_uid FROM reactions re JOIN publications p ON p.uid = re.target_uid WHERE "
+                "p.work_uid = ?1 AND re.kind IN ('emocionado', 'interessante')) x JOIN readers r ON r.uid = x.reader_uid "
+                "WHERE r.tier IN ('A', 'B') ORDER BY x.reader_uid", (w["uid"],))
+            cands = [r[0] for r in authors]
+            if not cands:
+                continue
+            u = rng.choice(cands)
+            if store.val("SELECT 1 FROM petitions WHERE creator_uid = ? AND status IN ('aberta', 'meta_atingida')", (u,)):
+                continue
+            rv = _reader_version(store, u, w["uid"], None)
+            if rv and schedule_job(store, "peticao", u, rv[0], rv[1], sim0 + rng.uniform(0.2, 1.0) * (sim1 - sim0)):
+                n += 1
+                break
+    # contrapetição: um leitor cético propõe alternativa a uma campanha com apoio
+    if n < budget:
+        for pt in store.q("SELECT * FROM petitions WHERE status IN ('aberta', 'meta_atingida') AND NOT EXISTS "
+                          "(SELECT 1 FROM petition_links l WHERE l.b_uid = petitions.uid AND l.kind = 'contrapeticao')"):
+            sigs = store.val("SELECT COUNT(*) FROM petition_signatures WHERE petition_uid = ? AND withdrawn_sim IS NULL",
+                             (pt["uid"],), 0)
+            if sigs < 3 or rng.random() >= 0.12 * hours / 24 + 0.03:
+                continue
+            from .petitions import _eligible
+            skeptics = [r for r in (decode(x) for x in store.q("SELECT * FROM readers WHERE tier IN ('A', 'B')"))
+                        if r["uid"] in set(_eligible(store, pt["work_uid"], pt["publication_uid"]))
+                        and r["traits"].get("ceticismo", 0) >= 60 and r["uid"] != pt["creator_uid"]]
+            if not skeptics:
+                continue
+            u = rng.choice(sorted(skeptics, key=lambda r: r["uid"]))["uid"]
+            rv = _reader_version(store, u, pt["work_uid"], pt["publication_uid"])
+            if rv and schedule_job(store, "peticao", u, rv[0], rv[1], sim0 + rng.uniform(0.2, 1.0) * (sim1 - sim0),
+                                   parent_uid=pt["uid"]):
+                n += 1
+                break
+    return n
