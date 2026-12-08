@@ -8,7 +8,10 @@ noria/
 │   ├── richtext.py         dividir, juntar, extrair trechos do HTML do editor
 │   ├── desk.py             escrita livre, caixa de entrada, posição do cursor, destino do texto, levar entre projetos
 │   ├── publication.py      tabelas pub_*, compor, preparar, publicar edições imutáveis, errata, fila, outbox
-│   └── community_link.py   adesão do projeto, caminho do banco da comunidade, sincronização, backup
+│   ├── community_link.py   adesão do projeto, caminho do banco da comunidade, sincronização, backup
+│   ├── replace.py          substituição global com prévia
+│   ├── textdiff.py         comparação de versões por palavra
+│   └── editorial.py        conselho editorial privado (isolado da comunidade)
 ├── community/       NOVO · comunidade simulada, sem Qt (roda em threads com conexão própria)
 │   ├── store.py            comunidade.noria: projeção pública + dados sociais (PublicCorpusRepository)
 │   ├── population.py       perfis por semente: nome, @, bio, arquétipos, traços 0–100, estilo, camada
@@ -16,7 +19,9 @@ noria/
 │   ├── generation.py       fila idempotente, contexto restrito, prompt, validação, persistência, respostas
 │   ├── provider.py         cliente do servidor local (loopback) compatível com OpenAI
 │   ├── forum.py            tópicos e mensagens, limite de spoiler por tópico
-│   └── petitions.py        petições, revisões, assinaturas, respostas do autor, contrapetições, campanha
+│   ├── petitions.py        petições, revisões, assinaturas, respostas do autor, contrapetições, campanha
+│   ├── theories.py         teorias, posições, cápsulas do tempo, enquetes
+│   └── interviews.py       entrevistas com o autor e fã-clubes
 └── ui/
     ├── views/desk_view.py, reader_view.py              Escrivaninha e modo leitura
     ├── views/publications_view.py                      Publicações e leitura de edições
@@ -44,14 +49,16 @@ de origem) · `pub_versions` (edição: número, tipo de mudança, hash do conte
 hash e offset; UID mantido quando o parágrafo não muda entre edições) · `pub_outbox` (mensagens para a comunidade).
 Gatilhos impedem alterar ou apagar edições e blocos.
 
-## Banco da comunidade (`comunidade.noria`, `user_version = 2`)
+## Banco da comunidade (`comunidade.noria`, `user_version = 4`)
 
 Projeção: `projects_public`, `works_public`, `publications`, `publication_versions`, `public_blocks`,
 `projection_log` (idempotência). Simulação: `clock`, `readers`, `reader_progress` (leitura por prefixo de blocos:
 `read_upto`), `indirect_exposures` (reservado), `comments` (âncora: edição + bloco + intervalo + trecho + hash),
 `reactions` (únicas por leitor/tipo), `reader_memories`, `social_edges` (segue obra, conversou), `generation_jobs`
 (chave idempotente), `activity_log`. Versão 2: `threads`, `posts`, `petitions`, `petition_revisions`,
-`petition_signatures` (UNIQUE petição+revisão+leitor), `petition_responses`, `petition_links`.
+`petition_signatures` (UNIQUE petição+revisão+leitor), `petition_responses`, `petition_links`. Versão 3: `theories`,
+`theory_stances`, `theory_status_log`, `time_capsules`, `polls`, `poll_options`, `poll_votes` (UNIQUE). Versão 4:
+`interviews`, `interview_questions`, `interview_answers`, `groups`, `group_members`. Cada versão migra a anterior.
 
 ## Barreiras de privacidade (por arquitetura, não por prompt)
 
@@ -65,5 +72,5 @@ Projeção: `projects_public`, `works_public`, `publications`, `publication_vers
 ## Desempenho (medido, ver `medicoes/`)
 
 Núcleo sem regressão (abertura, pesquisa e PDF iguais à 1.0.0). Comunidade sem IA, 20 capítulos, 14 dias simulados:
-avanço de 1 dia ≈ 0,005 s (50 perfis), 0,03 s (300), 0,1 s (1.000), 0,6 s (5.000, roda em thread). Banco: 16 MB com
-1.000 perfis, 77 MB com 5.000. Consultas de página < 1 ms. A geração de texto não foi medida com modelo real.
+avanço de 1 dia ≈ 0,005 s (50 perfis), 0,03 s (300), 0,1 s (1.000), 0,64 s (5.000, roda em thread). Banco: 16 MB
+com 1.000 perfis, 79 MB com 5.000. Consultas de página < 1 ms. A geração de texto não foi medida com modelo real.

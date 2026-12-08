@@ -23,14 +23,18 @@ simulados neste computador, sem internet. O NÓRIA continua completo sem nada di
    Tudo fica em **Publicações** (Ctrl+8): edições, erratas, fila, arquivar.
 5. **Comunidade (opcional):** em Publicações, **Participar da comunidade…**. Depois, **Comunidade** (Ctrl+9) ›
    Configurações › cadastrar perfis (ex.: 300). Use **Avançar o tempo** para os leitores lerem.
-6. **IA local (opcional):** rode um servidor local, por exemplo
+6. **Investigar e participar:** Teorias (com o que estava publicado quando surgiram), Cápsulas do tempo (guardadas
+   sozinhas antes de cada edição), Enquetes, Entrevistas (respostas privadas até você publicar), Fã-clubes e Petições.
+7. **Ferramentas de escrita:** Editar › Substituir em todo o projeto (Ctrl+Shift+H, com prévia); histórico de versões
+   com “Comparar com o texto atual”; Ferramentas › Conselho editorial privado (IA local, só o texto escolhido).
+8. **IA local (opcional):** rode um servidor local, por exemplo
    `llama-server -m modelo.gguf --port 8080 -c 8192`, marque “Escrever … com IA local” em Configurações e clique em
    **Gerar textos**. Sem IA, os leitores leem, reagem, seguem obras e assinam petições — mas não escrevem.
 
 ## Ferramentas de desenvolvimento
 
 ```bash
-QT_QPA_PLATFORM=offscreen python -m pytest                     # 74 testes
+QT_QPA_PLATFORM=offscreen python -m pytest                     # 80 testes
 QT_QPA_PLATFORM=offscreen python scripts/bench.py              # núcleo (comparar antes/depois na mesma máquina)
 python scripts/bench_comunidade.py --leitores 1000             # comunidade sem IA
 QT_QPA_PLATFORM=offscreen python scripts/capturas.py --out /tmp/capturas --size 1366x768

@@ -1,6 +1,6 @@
 # NÓRIA VIVO · 04 · Testes de aceitação
 
-Suíte completa: **74 testes aprovados** (41 originais + 33 novos), Python 3.13, PySide6 6.12, `QT_QPA_PLATFORM=offscreen`.
+Suíte completa: **80 testes aprovados** (41 originais + 39 novos), Python 3.13, PySide6 6.12, `QT_QPA_PLATFORM=offscreen`.
 
 ```bash
 QT_QPA_PLATFORM=offscreen python -m pytest            # tudo
@@ -31,14 +31,15 @@ Os testes que usam “IA” rodam com `tests/fake_provider.py` (provedor determi
 | T15 citação inexistente | aprovado | `test_invented_quote_is_rejected` |
 | T16 comentário em edição antiga | parcial (comentário guarda a edição; tela troca de edição e marca “sobre outra edição”) | interface |
 | T17 tópico e resposta encadeada | aprovado | `test_author_forum_topic_gets_replies`, `test_author_comment_gets_contextual_replies` |
-| T18–T19 teorias e cápsula | não executado (ausente) | — |
+| T18 teorias antes da revelação | aprovado (com provedor de QA) | `test_theory_before_revelation_and_capsule` |
+| T19 cápsula antes/depois | aprovado | idem |
 | T20–T21 Power Scaling / nomes iguais | não executado (ausente; IDs por universo existem na projeção) | — |
-| T22 fã-clube | não executado (ausente) | — |
-| T23 entrevista | não executado (ausente) | — |
-| T24 enquete | não executado (ausente) | — |
+| T22 fã-clube | parcial (formação por interesse e adesão; sem papéis/eventos) | `test_interview_private_until_published_and_groups` |
+| T23 entrevista | aprovado | idem |
+| T24 enquete | aprovado | `test_polls_unique_and_consistent` |
 | T25 resenha de livro incompleto | não executado (ausente) | — |
 | T26 Wiki | não executado (ausente) | — |
-| T27 conselho editorial | não executado (ausente) | — |
+| T27 conselho editorial | aprovado (estrutural: nada vai para a comunidade; trechos conferidos) | `test_editorial_council_only_keeps_real_excerpts` |
 | T28–T29 comunidade compartilhada/isolada | parcial (adesão por projeto; isolamento por universo não implementado) | — |
 | T30 avançar e pausar | aprovado | `test_reading_is_consistent_and_paused_means_paused` |
 | T31 autor ausente | aprovado (não há perda de leitores por tempo; relógio não anda sozinho) | idem |
@@ -76,7 +77,9 @@ Os testes que usam “IA” rodam com `tests/fake_provider.py` (provedor determi
 | E10 debate | não executado (ausente) | — |
 | E11 autor no fórum | aprovado | `test_author_forum_topic_gets_replies` |
 | E12 declaração autoral | parcial (voz do autor marcada; sem “esclarecimento canônico”) | — |
-| E13–E14, E17–E22 | não executado (ausente) | — |
+| E21 previsão não retroativa | aprovado (teorias guardam as edições conhecidas e o texto original) | `test_theory_before_revelation_and_capsule` |
+| E22 revisão de teoria | aprovado | idem |
+| E13–E14, E17–E20 | não executado (ausente) | — |
 | E15 recomendações | parcial (descoberta com origem registrada no log) | — |
 | E16 crescimento | aprovado | `test_population_identity_and_growth` |
 | E23 segredo-canário | aprovado | `test_reader_never_sees_unread_or_private` |

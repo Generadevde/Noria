@@ -10,7 +10,6 @@ com apoio); adesão e saída são decisões dos perfis. Nunca é criado vazio.
 """
 from __future__ import annotations
 
-import json
 import math
 import random
 from typing import Any

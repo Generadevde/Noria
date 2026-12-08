@@ -152,3 +152,16 @@
 - **IA local** (opcional): rode `llama-server -m modelo.gguf --port 8080 -c 8192`, marque a opção em
   Configurações e use **Gerar textos**. Só endereços deste computador são aceitos. Sem IA, ninguém escreve textos.
 - **Leitores**: perfil de cada um, leituras, comentários e o *inspetor técnico* (memórias e traços).
+- **Teorias** e **Cápsulas do tempo**: veja quando cada teoria surgiu e o que estava publicado naquele momento. Uma
+  cápsula é guardada sozinha antes de cada edição nova; abra-a para comparar antes × agora. Só você confirma ou
+  refuta uma teoria, apontando a publicação que esclarece.
+- **Enquetes**, **Entrevistas** e **Fã-clubes**: enquetes com uma opção por linha (“Opção | tema”); entrevistas com
+  respostas privadas até você publicar; fã-clubes surgem sozinhos quando há interesse de verdade.
+
+## 15. Ferramentas de escrita novas
+
+- **Substituir em todo o projeto** (Ctrl+Shift+H): procure, veja cada ocorrência com o contexto, desmarque as que não
+  devem mudar e substitua. Uma versão de cada texto é guardada antes; edições publicadas nunca mudam.
+- **Comparar versões**: no histórico de versões, marque “Comparar com o texto atual”.
+- **Conselho editorial privado** (Ferramentas): com um servidor de IA local, analisa só o texto aberto (ou a seleção)
+  e aponta trechos exatos, dizendo se é erro ou preferência. Nada é alterado sozinho.

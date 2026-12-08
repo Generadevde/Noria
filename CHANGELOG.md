@@ -35,8 +35,23 @@ Detalhes e o que ainda falta: [docs/vivo/](docs/vivo/README.md).
   contrapetições e resposta do autor separada do estado da campanha.
 - Inspetor técnico do leitor (memórias e traços), backup da comunidade, benchmarks.
 
+### Investigar e participar
+- **Teorias** como entidades: hipótese original nunca reescrita, edições que existiam quando surgiram, pista citada
+  conferida, posições dos leitores com histórico, revisão pelo autor da teoria depois de capítulos novos.
+  Confirmar ou refutar só o autor, apontando a publicação.
+- **Cápsulas do tempo** automáticas antes de cada edição chegar aos leitores (e manuais), com comparação antes × agora.
+- **Enquetes** com voto único por leitor elegível; percentuais sempre calculados dos votos.
+- **Entrevistas**: o autor abre (temas permitidos/proibidos, limite de spoiler), leitores perguntam, respostas ficam
+  privadas até publicar; quem perguntou lembra da resposta.
+- **Fã-clubes** que surgem de interesse persistente numa obra, com adesão decidida por cada perfil.
+
+### Ferramentas de escrita
+- Substituir em todo o projeto com prévia e escolha de cada ocorrência (Ctrl+Shift+H); versão guardada antes.
+- Histórico de versões: “Comparar com o texto atual” (diferenças por palavra) e “Copiar seleção”.
+- Conselho editorial privado (Ferramentas): IA local analisa só o texto escolhido; observações com trecho exato.
+
 ### Outros
-- Testes não escrevem mais na pasta pessoal; 33 testes novos (74 no total).
+- Testes não escrevem mais na pasta pessoal; 39 testes novos (80 no total).
 - Scripts: `bench.py`, `bench_comunidade.py`, `capturas.py`. Três tutoriais novos (F1).
 
 ## 1.0.0 — 26/11/2026

@@ -145,7 +145,7 @@ comunidade de leitores **fictícios**, simulada e offline (opcional), com IA loc
 ```bash
 ./scripts/executar.sh                        # roda a partir do código (cria .venv na primeira vez)
 python -m pip install -r requirements-dev.txt
-QT_QPA_PLATFORM=offscreen python -m pytest   # 74 testes: núcleo, exportação, interface e a expansão NÓRIA VIVO
+QT_QPA_PLATFORM=offscreen python -m pytest   # 80 testes: núcleo, exportação, interface e a expansão NÓRIA VIVO
 ```
 
 Tecnologia: Python 3.10+, Qt 6 (PySide6), SQLite. Sem outras dependências.
