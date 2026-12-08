@@ -156,6 +156,10 @@ class MainWindow(QMainWindow):
         m.addAction(self._act("global_replace", "Substituir em todo o projeto…", self.global_replace, "Ctrl+Shift+H",
                               "replace"))
         m.addAction(self._act("quick_open", "Ir para…", self.quick_open, "Ctrl+K", "arrow-right"))
+        m.addSeparator()
+        a = self._act("spell", "Verificar ortografia", self.toggle_spell, "F7", "spell-check", True, False)
+        a.setChecked(bool(self.config.get("ortografia", True)))
+        m.addAction(a)
 
         m = mb.addMenu("&Inserir")
         for key, text, kind, sc, icon_name in (("new_book", "Novo livro", "book", None, "book"),
@@ -262,6 +266,8 @@ class MainWindow(QMainWindow):
         m.addAction(self._act("local_ai", "IA local (baixar e ligar com um clique)…", self.local_ai, None, "cpu",
                               False, False))
         m.addAction(self._act("editorial", "Conselho editorial privado (IA local)…", self.editorial, None, "sparkles"))
+        m.addAction(self._act("spell_dialog", "Ortografia e dicionários…", self.spell_dialog, None, "spell-check",
+                              False, False))
         m.addAction(self._act("reindex", "Reconstruir índice de pesquisa", self.rebuild_index, None, "refresh-cw"))
         m.addAction(self._act("open_folder", "Abrir pasta do projeto", self.open_project_folder, None, "folder-open"))
         m.addSeparator()
@@ -539,6 +545,7 @@ class MainWindow(QMainWindow):
         self.update_title()
         self.update_actions()
         self.ws.restore_last()
+        self.start_spell()
         done = self.config.get("tutorials_done", {}) or {}
         if self.config.get("offer_tour", True) and not done.get("primeiros"):
             from .dialogs.tutorials import start_tour
@@ -777,6 +784,65 @@ class MainWindow(QMainWindow):
             text, title = ed.toPlainText(), node.get("title", "")
         from .dialogs.editorial import EditorialDialog
         exec_dialog(EditorialDialog(self, title, text))
+
+    # ---- ortografia -----------------------------------------------------------------------------------
+    def start_spell(self) -> None:
+        """Carrega o dicionário em segundo plano e, quando pronto, sublinha o texto aberto."""
+        from ..services import spell
+        spell.enabled = bool(self.config.get("ortografia", True))
+        if not spell.enabled:
+            return
+        spell.preload()
+        if not hasattr(self, "_spell_timer"):
+            self._spell_timer = QTimer(self)
+            self._spell_timer.setInterval(250)
+            self._spell_timer.timeout.connect(self._spell_poll)
+        self._spell_tries = 0
+        self._spell_timer.start()
+
+    def _spell_poll(self) -> None:
+        from ..services import spell
+        self._spell_tries += 1
+        chk = spell.active()
+        if chk is None and self._spell_tries < 120:
+            return
+        self._spell_timer.stop()
+        if chk is not None and self.project is not None:
+            words = set()
+            for r in self.project.db.query("SELECT name, aliases FROM entries"):
+                for w in (r["name"] + " " + (r["aliases"] or "").replace(",", " ")).split():
+                    words.add(w.strip(".,;:!?()\"'"))
+            for r in self.project.db.query("SELECT title FROM nodes"):
+                words.update(w.strip(".,;:!?()\"'") for w in (r["title"] or "").split())
+            words.add(self.project.name)
+            chk.set_project_words({w for w in words if w})
+            self.rehighlight_spell()
+
+    def rehighlight_spell(self) -> None:
+        from .editor.rich_edit import RichEdit
+        for ed in self.findChildren(RichEdit):
+            hl = getattr(ed.document(), "_noria_highlighter", None)
+            if hl is not None:
+                hl.rehighlight()
+
+    def toggle_spell(self, checked: bool | None = None) -> None:
+        from ..services import spell
+        on = bool(self.actions["spell"].isChecked())
+        self.config.set("ortografia", on)
+        spell.enabled = on
+        if on and spell.active() is None:
+            st = spell.status()
+            if not st.dictionary or not st.engine:
+                self.spell_dialog()
+                return
+            self.start_spell()
+        self.rehighlight_spell()
+
+    def spell_dialog(self) -> None:
+        from .dialogs.spell_dialog import SpellDialog
+        from .widgets.common import exec_dialog
+        exec_dialog(SpellDialog(self))
+        self.actions["spell"].setChecked(bool(self.config.get("ortografia", True)))
 
     def local_ai(self) -> None:
         from .dialogs.local_ai_dialog import LocalAIDialog

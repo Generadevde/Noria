@@ -26,6 +26,16 @@ class LinkHighlighter(QSyntaxHighlighter):
         self.resolver = resolver
 
     def highlightBlock(self, text: str) -> None:  # noqa: N802
+        from ...services import spell
+        chk = spell.active()
+        if chk is not None and text.strip():
+            bad = QTextCharFormat()
+            bad.setUnderlineStyle(QTextCharFormat.UnderlineStyle.SpellCheckUnderline)
+            bad.setUnderlineColor(theme.color("danger"))
+            for a, b, _w in chk.misspelled(text):
+                if "[[" in text and any(m.start() <= a < m.end() for m in LINK_RE.finditer(text)):
+                    continue
+                self.setFormat(a, b - a, bad)
         if "[[" not in text:
             return
         ok = QTextCharFormat()
@@ -383,6 +393,61 @@ class RichEdit(QTextEdit):
             if m.start() <= col <= m.end():
                 return m.group(1).strip()
         return None
+
+    def word_at(self, pos) -> tuple[str, int, int, object]:
+        """Palavra sob o ponto (texto, início e fim no bloco, bloco)."""
+        from ...services.spell import WORD_RE
+        cur = self.cursorForPosition(pos)
+        block = cur.block()
+        col = cur.positionInBlock()
+        for m in WORD_RE.finditer(block.text()):
+            if m.start() <= col <= m.end():
+                return m.group(0), m.start(), m.end(), block
+        return "", -1, -1, block
+
+    def contextMenuEvent(self, e) -> None:  # noqa: N802
+        """Menu do botão direito com sugestões de ortografia no topo (quando a palavra não está no dicionário)."""
+        from PySide6.QtGui import QAction, QTextCursor
+        from ...services import spell
+        menu = self.createStandardContextMenu(e.pos())
+        chk = spell.active()
+        word, a, b, block = self.word_at(e.pos())
+        if chk is not None and word and not chk.check(word):
+            first = menu.actions()[0] if menu.actions() else None
+            sugs = chk.suggest(word)
+
+            def replace(new: str, a=a, b=b, block=block) -> None:
+                c = QTextCursor(block)
+                c.setPosition(block.position() + a)
+                c.setPosition(block.position() + b, QTextCursor.MoveMode.KeepAnchor)
+                c.insertText(new)
+
+            def rehl() -> None:
+                hl = getattr(self.document(), "_noria_highlighter", None)
+                if hl is not None:
+                    hl.rehighlight()
+            acts = []
+            for sg in sugs[:7]:
+                act = QAction(sg, menu)
+                f = act.font()
+                f.setBold(True)
+                act.setFont(f)
+                act.triggered.connect(lambda _=False, sg=sg: replace(sg))
+                acts.append(act)
+            if not acts:
+                none = QAction("Sem sugestões", menu)
+                none.setEnabled(False)
+                acts.append(none)
+            add = QAction(f"Adicionar “{word}” ao dicionário", menu)
+            add.triggered.connect(lambda: (chk.add_personal(word), rehl()))
+            ign = QAction("Ignorar nesta sessão", menu)
+            ign.triggered.connect(lambda: (chk.ignore(word), rehl()))
+            acts += [add, ign]
+            for act in acts:
+                menu.insertAction(first, act)
+            menu.insertSeparator(first)
+        menu.exec(e.globalPos())
+        menu.deleteLater()
 
     def mousePressEvent(self, e) -> None:  # noqa: N802
         pos = e.position().toPoint()
