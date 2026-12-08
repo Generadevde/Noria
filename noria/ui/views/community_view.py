@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QF
                                QSpinBox, QSplitter, QStackedWidget, QTextBrowser, QToolButton, QVBoxLayout, QWidget)
 
 from ...community import forum, generation as gen, petitions as pet, population as popm, simulation as sim
+from ...community import interviews as iv
 from ...community import theories as th
 from ...services import community_link as cl
 from ..theme import theme
@@ -24,10 +25,12 @@ PAGES = [  # (grupo, chave, rótulo, ícone)
     ("DESCOBRIR", "inicio", "Início", "house"),
     ("DESCOBRIR", "obras", "Obras e leitura", "book-open"),
     ("CONVERSAR", "forum", "Fórum", "notebook-pen"),
+    ("CONVERSAR", "entrevistas", "Entrevistas", "quote"),
     ("INVESTIGAR", "teorias", "Teorias", "lightbulb"),
     ("INVESTIGAR", "capsulas", "Cápsulas do tempo", "hourglass"),
     ("PARTICIPAR", "peticoes", "Petições", "flag"),
     ("PARTICIPAR", "enquetes", "Enquetes", "list-checks"),
+    ("PARTICIPAR", "grupos", "Fã-clubes", "heart"),
     ("IDENTIDADE", "leitores", "Leitores", "users"),
     ("IDENTIDADE", "config", "Configurações", "sliders-horizontal"),
 ]
@@ -197,7 +200,9 @@ class CommunityView(QWidget):
                     or (page in ("leitor",) and it.data(Qt.ItemDataRole.UserRole) == "leitores") \
                     or (page in ("teoria", "status_teoria") and it.data(Qt.ItemDataRole.UserRole) == "teorias") \
                     or (page in ("capsula",) and it.data(Qt.ItemDataRole.UserRole) == "capsulas") \
-                    or (page in ("nova_enquete",) and it.data(Qt.ItemDataRole.UserRole) == "enquetes"):
+                    or (page in ("nova_enquete",) and it.data(Qt.ItemDataRole.UserRole) == "enquetes") \
+                    or (page in ("entrevista", "nova_entrevista", "responder_pergunta") and
+                        it.data(Qt.ItemDataRole.UserRole) == "entrevistas"):
                 self.nav.setCurrentItem(it)
         self.refresh()
 
@@ -220,7 +225,8 @@ class CommunityView(QWidget):
         elif self.page == "config":
             self.stack.setCurrentWidget(self.config_page)
             self.fill_config()
-        elif self.page in ("novo_topico", "nova_peticao", "responder", "status_teoria", "nova_enquete"):
+        elif self.page in ("novo_topico", "nova_peticao", "responder", "status_teoria", "nova_enquete",
+                           "nova_entrevista", "responder_pergunta"):
             self.stack.setCurrentWidget(self.compose)
             self.fill_compose()
         elif fn:
@@ -234,9 +240,9 @@ class CommunityView(QWidget):
         if kind == "mais":
             self.limit += PAGE_SIZE
             self.refresh()
-        elif kind in ("leitor", "pub", "topico", "peticao", "teoria", "capsula"):
+        elif kind in ("leitor", "pub", "topico", "peticao", "teoria", "capsula", "entrevista"):
             page = {"leitor": "leitor", "pub": "leitura", "topico": "topico", "peticao": "peticao", "teoria": "teoria",
-                    "capsula": "capsula"}[kind]
+                    "capsula": "capsula", "entrevista": "entrevista"}[kind]
             self.ws.open(("community", page, val))
         elif kind == "blk":
             self.selected_block = val
@@ -276,9 +282,15 @@ class CommunityView(QWidget):
                 uid = th.capture(s, f"Cápsula manual · {when(s.sim_time())}", "guardada pelo autor")
                 self.ws.open(("community", "capsula", uid))
                 return
+            elif cmd == "publicar_entrevista":
+                n = iv.publish(s, arg)
+                self.ws.bottom.show_message(f"{n} resposta(s) publicadas no fio da entrevista.")
+            elif cmd == "fechar_perguntas":
+                s.x("UPDATE interviews SET status = 'respondida' WHERE uid = ?", (arg,))
             elif cmd == "fechar_enquete":
                 s.x("UPDATE polls SET status = 'encerrada' WHERE uid = ?", (arg,))
-            elif cmd in ("novo_topico", "nova_peticao", "responder", "status_teoria", "nova_enquete"):
+            elif cmd in ("novo_topico", "nova_peticao", "responder", "status_teoria", "nova_enquete",
+                         "nova_entrevista", "responder_pergunta"):
                 self.ws.open(("community", cmd, arg or None))
                 return
         except ValueError as exc:
@@ -436,6 +448,11 @@ class CommunityView(QWidget):
             "teoria": f"propôs a teoria <a href='teoria:{t}'>{d}</a>",
             "teoria_estado": f"<b>Você</b> mudou o estado de uma <a href='teoria:{t}'>teoria</a>: {d}",
             "enquete": f"nova enquete: {d}",
+            "entrevista": f"<b>Você</b> abriu a <a href='entrevista:{t}'>entrevista</a> “{d}”",
+            "perguntou": f"mandou uma pergunta para a <a href='entrevista:{t}'>entrevista</a>: “{d}”",
+            "entrevista_publicada": f"<b>Você</b> publicou respostas de uma <a href='entrevista:{t}'>entrevista</a>",
+            "grupo": f"fundou o fã-clube <b>{d}</b>",
+            "entrou_grupo": f"entrou no fã-clube <b>{d}</b>",
         }
         return texts.get(k, f"{esc(k)} {d}")
 
@@ -670,6 +687,61 @@ class CommunityView(QWidget):
                 out.append(f"<tr><td>{esc(o['label'])}</td><td class='chip'>{bar}</td><td class='muted'>{o['n']} "
                            f"({o['pct']:.0f}%)</td></tr>")
             out.append("</table>")
+        return "".join(out)
+
+    def page_entrevistas(self, s) -> str:
+        out = [self._header("Entrevistas", "Você abre a sessão; leitores que leram mandam perguntas; você responde "
+                                           "quando quiser. Nada é publicado sem você publicar."),
+               "<p><a href='acao:nova_entrevista'>+ Abrir uma entrevista</a></p>"]
+        items = iv.listing(s)
+        if not items:
+            out.append("<p class='muted'>Nenhuma entrevista ainda.</p>")
+        for e in items:
+            answered = sum(1 for q in e["questions"] if q["answer"] is not None)
+            out.append(f"<p><a href='entrevista:{e['uid']}'><b>{esc(e['title'])}</b></a><br><span class='muted'>"
+                       f"{len(e['questions'])}/{e['max_questions']} perguntas · {answered} respondidas · "
+                       f"{esc(e['status'])}</span></p>")
+        return "".join(out)
+
+    def page_entrevista(self, s) -> str:
+        e = iv.get(s, self.arg)
+        if not e:
+            return self._header("Entrevista") + "<p>Entrevista não encontrada.</p>"
+        sub = (f"{esc(e['status'])} · até {e['max_questions']} perguntas"
+               + (f" · temas: {esc(e['allowed'])}" if e["allowed"] else "")
+               + (f" · proibidos: {esc(e['forbidden'])}" if e["forbidden"] else ""))
+        out = [self._header(e["title"], sub),
+               f"<p><a href='acao:publicar_entrevista|{e['uid']}'>Publicar as respostas escritas</a> · "
+               f"<a href='acao:fechar_perguntas|{e['uid']}'>Parar de receber perguntas</a>"
+               + (f" · <a href='topico:{e['thread_uid']}'>Fio público</a>" if e["thread_uid"] else "") + "</p>"]
+        if not e["questions"]:
+            out.append("<p class='muted'>Sem perguntas ainda. Com a IA local ligada, avance o tempo e gere textos.</p>")
+        for q in e["questions"]:
+            tag = " <span class='muted'>· IA local</span>" if q["generator"] == "modelo" else ""
+            out.append(f"<p><a href='leitor:{q['reader_uid']}'>@{esc(q['handle'])}</a>{tag}: <b>{esc(q['text'])}</b>"
+                       f"<br>")
+            if q["answer"] is not None:
+                vis = "publicada" if q["public"] else "rascunho privado"
+                out.append(f"<span class='chip'>{esc(iv.ANSWER_KINDS.get(q['answer_kind'], ''))} · {vis}</span> "
+                           f"{esc(q['answer'])}<br>")
+            else:
+                out.append(f"<span class='muted'>{esc(iv.Q_STATUS.get(q['status'], ''))}</span> ")
+            out.append(f"<a href='acao:responder_pergunta|{q['uid']}'>responder / pular</a></p>")
+        return "".join(out)
+
+    def page_grupos(self, s) -> str:
+        out = [self._header("Fã-clubes", "Surgem quando vários leitores mostram interesse persistente numa obra; cada "
+                                         "um decide entrar ou sair. Nunca são criados vazios.")]
+        gs = iv.groups(s)
+        if not gs:
+            out.append("<p class='muted'>Nenhum fã-clube ainda.</p>")
+        for g in gs:
+            founder = s.val("SELECT handle FROM readers WHERE uid = ?", (g["founder_uid"],), "?")
+            ms = iv.members(s, g["uid"])
+            out.append(f"<p><b>{esc(g['name'])}</b><br><span class='muted'>{esc(g['description'])} · fundado por "
+                       f"@{esc(founder)} em {when(g['created_sim'])} · {g['members']} membros</span><br>"
+                       + ", ".join(f"<a href='leitor:{m['reader_uid']}'>@{esc(m['handle'])}</a>" for m in ms[:30])
+                       + ("…" if len(ms) > 30 else "") + "</p>")
         return "".join(out)
 
     def page_leitores(self, s) -> str:
@@ -931,7 +1003,11 @@ class CommunityView(QWidget):
         for k, v in cats.items():
             self.c_cat.addItem(v, k)
         self.c_pos.clear()
-        if mode == "status_teoria":
+        if mode == "responder_pergunta":
+            for k, v in iv.ANSWER_KINDS.items():
+                self.c_pos.addItem(v, k)
+            self.c_pos.addItem("Pular esta pergunta", "pulada")
+        elif mode == "status_teoria":
             for k, v in th.STATUSES.items():
                 self.c_pos.addItem(v, k)
             self.c_limit.clear()
@@ -943,10 +1019,10 @@ class CommunityView(QWidget):
                 if k != "sem_resposta":
                     self.c_pos.addItem(v, k)
         respond_pet = mode == "responder" and str(self.arg or "").startswith("peticao:")
-        free = mode in ("novo_topico", "nova_peticao", "nova_enquete")
+        free = mode in ("novo_topico", "nova_peticao", "nova_enquete", "nova_entrevista")
         vis = {self.c_work: free, self.c_limit: free or mode == "status_teoria",
                self.c_cat: mode in ("novo_topico", "nova_peticao"), self.c_subject: free,
-               self.c_pos: respond_pet or mode == "status_teoria"}
+               self.c_pos: respond_pet or mode in ("status_teoria", "responder_pergunta")}
         for w, on in vis.items():
             w.setVisible(on)
             if self.c_labels.get(w):
@@ -954,10 +1030,13 @@ class CommunityView(QWidget):
         self.c_public.setVisible(respond_pet)
         self.c_title.setText({"novo_topico": "Novo tópico", "nova_peticao": "Consulta do autor",
                               "responder": "Responder", "status_teoria": "Estado da teoria",
-                              "nova_enquete": "Nova enquete"}[mode])
+                              "nova_enquete": "Nova enquete", "nova_entrevista": "Abrir entrevista",
+                              "responder_pergunta": "Responder pergunta (fica privada até você publicar)"}[mode])
         self.c_body.setPlaceholderText("Uma opção por linha. Opcional: “Opção | tema” (tema: misterio, romance, "
                                        "batalhas, emocao, universo…)" if mode == "nova_enquete" else
-                                       "Motivo (aparece como declaração do autor)" if mode == "status_teoria" else "")
+                                       "Motivo (aparece como declaração do autor)" if mode == "status_teoria" else
+                                       "1ª linha: temas permitidos (opcional) · 2ª linha: temas proibidos, separados "
+                                       "por vírgula" if mode == "nova_entrevista" else "")
         self.c_subject.clear()
         self.c_body.clear()
 
@@ -976,6 +1055,15 @@ class CommunityView(QWidget):
             elif self.page == "status_teoria":
                 th.set_status(s, self.arg, self.c_pos.currentData(), body, "autor", self.c_limit.currentData())
                 self.ws.open(("community", "teoria", self.arg))
+            elif self.page == "nova_entrevista":
+                lines = body.splitlines() + ["", ""]
+                uid = iv.create_interview(s, self.c_work.currentData(), self.c_subject.text(),
+                                          publication_uid=self.c_limit.currentData(), allowed=lines[0], forbidden=lines[1])
+                self.ws.open(("community", "entrevista", uid))
+            elif self.page == "responder_pergunta":
+                q = s.one("SELECT interview_uid FROM interview_questions WHERE uid = ?", (self.arg,))
+                iv.answer(s, self.arg, body, self.c_pos.currentData())
+                self.ws.open(("community", "entrevista", q["interview_uid"]))
             elif self.page == "nova_enquete":
                 opts = []
                 for line in body.splitlines():

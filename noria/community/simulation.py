@@ -35,6 +35,7 @@ class AdvanceReport:
     signatures: int = 0
     stances: int = 0
     votes: int = 0
+    groups: int = 0
     notes: list[str] = field(default_factory=list)
 
     def summary(self) -> str:
@@ -50,6 +51,8 @@ class AdvanceReport:
             parts.append(f"{self.stances} posições sobre teorias")
         if self.votes:
             parts.append(f"{self.votes} votos em enquetes")
+        if self.groups:
+            parts.append(f"{self.groups} movimentos em fã-clubes")
         return ", ".join(parts) + "."
 
 
@@ -185,8 +188,11 @@ def advance(store: CommunityStore, hours: float) -> AdvanceReport:
         rep.signatures = campaign_step(store, rng, sim0, sim1)
         rep.stances = stance_step(store, rng, sim0, sim1)
         rep.votes = poll_step(store, rng, sim0, sim1)
+        from .interviews import group_step, schedule_questions
+        rep.groups = group_step(store, rng, sim0, sim1)
         if text_on:
             rep.jobs += _schedule_theories(store, rng, sim0, sim1, max(0, budget - rep.jobs))
+            rep.jobs += schedule_questions(store, rng, sim0, sim1, max(0, budget - rep.jobs))
         if text_on:
             rep.jobs += _schedule_discussion(store, rng, sim0, sim1, max(0, budget - rep.jobs))
         store.set_sim_time(sim1)

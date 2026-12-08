@@ -87,7 +87,7 @@ class Context:
 
 
 def build_context(store: CommunityStore, job: dict, budget_chars: int = CONTEXT_CHARS) -> Context:
-    if job["kind"] in ("post", "peticao", "teoria", "revisao_teoria"):
+    if job["kind"] in ("post", "peticao", "teoria", "revisao_teoria", "pergunta"):
         budget_chars = min(budget_chars, 6000)  # discussão: menos texto da obra, mais conversa
     rd = get_reader(store, job["reader_uid"])
     prog = store.one("SELECT * FROM reader_progress WHERE reader_uid = ? AND publication_uid = ?",
@@ -128,7 +128,7 @@ def build_context(store: CommunityStore, job: dict, budget_chars: int = CONTEXT_
                 break
         blocks = blocks[lo:hi + 1]
     numbered = "\n".join(f"[{i}] {b['text']}" for i, b in enumerate(blocks, 1))
-    if job["kind"] in ("post", "peticao", "teoria", "revisao_teoria"):
+    if job["kind"] in ("post", "peticao", "teoria", "revisao_teoria", "pergunta"):
         return _extra_context(store, job, rd, pub, work, blocks, numbered, partial)
     mems = store.q("SELECT text FROM reader_memories WHERE reader_uid = ? ORDER BY importance DESC, sim_time DESC "
                    "LIMIT 6", (rd["uid"],))
@@ -192,6 +192,8 @@ def validate(store: CommunityStore, job: dict, ctx: Context, raw: str):
         return validate_petition(store, job, ctx, raw)
     if job["kind"] in ("teoria", "revisao_teoria"):
         return validate_theory(store, job, ctx, raw)
+    if job["kind"] == "pergunta":
+        return validate_question(store, job, ctx, raw)
     return validate_comment(store, job, ctx, raw)
 
 
@@ -324,6 +326,8 @@ def persist(store: CommunityStore, job: dict, prop, model: str) -> str:
         return _persist_petition(store, job, prop, model)
     if job["kind"] in ("teoria", "revisao_teoria"):
         return _persist_theory(store, job, prop, model)
+    if job["kind"] == "pergunta":
+        return _persist_question(store, job, prop, model)
     with store.tx():
         j = store.one("SELECT status FROM generation_jobs WHERE uid = ?", (job["uid"],))
         if j is None or j["status"] not in ("executando", "pendente"):
@@ -526,6 +530,17 @@ def _extra_context(store, job, rd, pub, work, blocks, numbered, partial) -> Cont
         lines.append(f"TÓPICO DO FÓRUM: “{th['title']}”\n{th['body']}\nMENSAGENS:\n{convo or '(nenhuma ainda)'}")
         lines.append("TAREFA: escreva a próxima mensagem deste perfil no tópico. Pode concordar, discordar, perguntar, "
                      "trazer um trecho ou fazer humor; não repita o que já foi dito.")
+    elif job["kind"] == "pergunta":
+        iv = store.one("SELECT * FROM interviews WHERE uid = ?", (job["parent_uid"],))
+        qs = store.q("SELECT text FROM interview_questions WHERE interview_uid = ?", (job["parent_uid"],))
+        lines.append(f"ENTREVISTA COM O AUTOR: “{iv['title']}”"
+                     + (f"\nTemas permitidos: {iv['allowed']}" if iv["allowed"] else "")
+                     + (f"\nTemas proibidos (não pergunte): {iv['forbidden']}" if iv["forbidden"] else ""))
+        if qs:
+            lines.append("PERGUNTAS JÁ FEITAS (não repita):\n" + "\n".join(f"- {q['text']}" for q in qs))
+        lines.append("TAREFA: escreva UMA pergunta deste perfil para o autor: uma dúvida real sobre o que leu, o "
+                     "processo de criação, uma interpretação ou uma escolha narrativa.")
+        system = SYSTEM_PERGUNTA
     elif job["kind"] in ("teoria", "revisao_teoria"):
         from . import theories
         if job["kind"] == "teoria":
@@ -676,3 +691,39 @@ def _persist_theory(store: CommunityStore, job: dict, prop: dict, model: str) ->
         store.x("UPDATE generation_jobs SET status = 'concluido', model = ?, updated_at = ? WHERE uid = ?",
                 (model, now_iso(), job["uid"]))
     return uid
+
+
+# ---- entrevistas ----------------------------------------------------------------------------------------
+SYSTEM_PERGUNTA = SYSTEM.split("6. Responda")[0] + """6. Responda apenas com JSON: {"pergunta": "<sua pergunta ao autor>"}"""
+
+
+def validate_question(store: CommunityStore, job: dict, ctx: Context, raw: str) -> dict:
+    data = parse(raw)
+    q = str(data.get("pergunta") or "").strip()
+    if not 10 <= len(q) <= 350 or "?" not in q:
+        raise ValueError("pergunta vazia, longa demais ou sem ponto de interrogação")
+    _check_spoiler_and_voice(store, job, q)
+    iv = store.one("SELECT forbidden FROM interviews WHERE uid = ?", (job["parent_uid"],))
+    for term in [t.strip() for t in re.split(r"[;,]", iv["forbidden"] or "") if len(t.strip()) >= 3]:
+        if _norm(term) in _norm(q):
+            raise ValueError("pergunta sobre tema proibido pelo autor")
+    mine = _shingles(q)
+    for r in store.q("SELECT text FROM interview_questions WHERE interview_uid = ?", (job["parent_uid"],)):
+        other = _shingles(r["text"])
+        if mine and other and len(mine & other) / len(mine | other) > 0.5:
+            raise ValueError("pergunta repetida")
+    return {"text": q}
+
+
+def _persist_question(store: CommunityStore, job: dict, prop: dict, model: str) -> str:
+    from . import interviews
+    with store.tx():
+        j = store.one("SELECT status FROM generation_jobs WHERE uid = ?", (job["uid"],))
+        if j is None or j["status"] not in ("executando", "pendente"):
+            raise ValueError("trabalho cancelado")
+        qid = interviews.add_question(store, job["parent_uid"], job["reader_uid"], prop["text"], model=model,
+                                      job_uid=job["uid"], sim=job["due_sim"])
+        store.x("UPDATE generation_jobs SET status = 'concluido', model = ?, updated_at = ? WHERE uid = ?",
+                (model, now_iso(), job["uid"]))
+        store.log(job["due_sim"], "perguntou", job["reader_uid"], job["parent_uid"], prop["text"][:120])
+    return qid or ""

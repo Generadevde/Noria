@@ -313,7 +313,7 @@ def test_theory_and_poll_screens(tmp_path, qapp, tmp_home):
         pu = view.store.publications()[0]
         tuid = th.create(view.store, pu["work_uid"], "A porta é um portal", "As luas indicam outro mundo.",
                          creator_kind="autor", publication_uid=pu["uid"])
-        for page in ("teorias", "capsulas", "enquetes"):
+        for page in ("teorias", "capsulas", "enquetes", "entrevistas", "grupos"):
             ws.open(("community", page))
             assert "Comunidade simulada" in view.html.toPlainText()
         ws.open(("community", "teoria", tuid))
@@ -330,6 +330,11 @@ def test_theory_and_poll_screens(tmp_path, qapp, tmp_home):
         assert th.polls(view.store)
         view.link("acao:capsula")
         assert view.page == "capsula"
+        ws.open(("community", "nova_entrevista"))
+        view.c_subject.setText("Bastidores")
+        view.c_body.setPlainText("processo de escrita\nfinal")
+        view._compose_send()
+        assert view.page == "entrevista" and "Bastidores" in view.html.toPlainText()
     finally:
         w.close_project()
         w.close()

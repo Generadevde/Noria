@@ -124,3 +124,49 @@ def test_polls_unique_and_consistent(saga):  # T24
     assert 0 < res["voters"] <= elig
     assert sum(o["n"] for o in res["options"]) == res["voters"]
     assert abs(sum(o["pct"] for o in res["options"]) - 100) < 0.5
+
+
+class QuestionProvider(TheoryProvider):
+    def chat(self, messages, seed=None):
+        if '"pergunta"' in messages[0]["content"]:
+            self.calls.append(messages)
+            return json.dumps({"pergunta": f"Você já sabia, desde o começo, quem estava atrás da porta? ({seed})"},
+                              ensure_ascii=False)
+        return super().chat(messages, seed)
+
+
+def test_interview_private_until_published_and_groups(saga):  # T23, T22 (parcial)
+    from noria.community import forum
+    from noria.community import interviews as iv
+    store = saga["store"]
+    _publish(saga, 0)
+    _publish(saga, 1)
+    for _ in range(4):
+        sim.advance(store, 24)
+    pu = store.publications()[0]
+    uid = iv.create_interview(store, pu["work_uid"], "Bastidores das luas", publication_uid=pu["uid"],
+                              forbidden="final do livro", max_questions=3)
+    prov = QuestionProvider()
+    for _ in range(4):
+        sim.advance(store, 24)
+        gen.run_pending(store, prov, 30)
+    e = iv.get(store, uid)
+    assert 1 <= len(e["questions"]) <= 3
+    q1 = e["questions"][0]
+    iv.answer(store, q1["uid"], "Sabia, sim. A porta veio antes da história.", "processo")
+    if len(e["questions"]) > 1:
+        iv.answer(store, e["questions"][1]["uid"], "", "pulada")
+    # antes de publicar: nada no fórum, nada na memória de quem perguntou
+    assert not store.val("SELECT COUNT(*) FROM interview_answers WHERE public = 1")
+    assert not store.val("SELECT COUNT(*) FROM reader_memories WHERE kind = 'entrevista'")
+    assert iv.publish(store, uid) == 1
+    e = iv.get(store, uid)
+    posts = forum.posts(store, e["thread_uid"])
+    assert len(posts) == 1 and "A porta veio antes" in posts[0]["body"]
+    assert store.val("SELECT COUNT(*) FROM reader_memories WHERE kind = 'entrevista' AND reader_uid = ?",
+                     (q1["reader_uid"],)) == 1
+    # fã-clube só nasce com interesse persistente e nunca vazio
+    for _ in range(30):
+        sim.advance(store, 24)
+    for g in iv.groups(store):
+        assert g["members"] >= 1 and g["founder_uid"]

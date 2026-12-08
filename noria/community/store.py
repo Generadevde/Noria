@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
@@ -210,6 +210,39 @@ CREATE TABLE IF NOT EXISTS poll_votes (
 """
 
 
+# versão 4: entrevistas e fã-clubes
+SCHEMA_V4 = """
+CREATE TABLE IF NOT EXISTS interviews (
+    uid TEXT PRIMARY KEY, work_uid TEXT NOT NULL REFERENCES works_public(uid),
+    publication_uid TEXT REFERENCES publications(uid), title TEXT NOT NULL, allowed TEXT NOT NULL DEFAULT '',
+    forbidden TEXT NOT NULL DEFAULT '', max_questions INTEGER NOT NULL DEFAULT 5, status TEXT NOT NULL DEFAULT 'aberta',
+    thread_uid TEXT REFERENCES threads(uid), created_sim REAL NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS interview_questions (
+    uid TEXT PRIMARY KEY, interview_uid TEXT NOT NULL REFERENCES interviews(uid),
+    reader_uid TEXT NOT NULL REFERENCES readers(uid), text TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pendente',
+    sim_time REAL NOT NULL, generator TEXT NOT NULL DEFAULT 'modelo', model TEXT NOT NULL DEFAULT '', job_uid TEXT,
+    UNIQUE (interview_uid, reader_uid)
+);
+CREATE TABLE IF NOT EXISTS interview_answers (
+    uid TEXT PRIMARY KEY, question_uid TEXT NOT NULL UNIQUE REFERENCES interview_questions(uid), text TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'declaracao', public INTEGER NOT NULL DEFAULT 0, sim_time REAL NOT NULL,
+    published_sim REAL
+);
+CREATE TABLE IF NOT EXISTS groups (
+    uid TEXT PRIMARY KEY, work_uid TEXT NOT NULL REFERENCES works_public(uid), name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '', focus TEXT NOT NULL, founder_uid TEXT REFERENCES readers(uid),
+    origin_kind TEXT NOT NULL DEFAULT '', origin_uid TEXT, status TEXT NOT NULL DEFAULT 'ativo',
+    created_sim REAL NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS group_members (
+    group_uid TEXT NOT NULL REFERENCES groups(uid), reader_uid TEXT NOT NULL REFERENCES readers(uid),
+    role TEXT NOT NULL DEFAULT 'membro', joined_sim REAL NOT NULL, left_sim REAL,
+    PRIMARY KEY (group_uid, reader_uid)
+);
+"""
+
+
 class CommunityError(Exception):
     pass
 
@@ -247,6 +280,8 @@ class CommunityStore:
             self.conn.executescript("BEGIN IMMEDIATE;" + SCHEMA_V2 + "PRAGMA user_version = 2;COMMIT;")
         if v < 3:
             self.conn.executescript("BEGIN IMMEDIATE;" + SCHEMA_V3 + "PRAGMA user_version = 3;COMMIT;")
+        if v < 4:
+            self.conn.executescript("BEGIN IMMEDIATE;" + SCHEMA_V4 + "PRAGMA user_version = 4;COMMIT;")
 
     def close(self) -> None:
         try:
