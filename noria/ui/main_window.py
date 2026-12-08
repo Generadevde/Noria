@@ -148,6 +148,8 @@ class MainWindow(QMainWindow):
         m.addAction(self._act("replace", "Substituir…", lambda: self._find(True), "Ctrl+H", "replace"))
         m.addAction(self._act("global_search", "Pesquisar em todo o projeto…", self.global_search, "Ctrl+Shift+F",
                               "scan-text"))
+        m.addAction(self._act("global_replace", "Substituir em todo o projeto…", self.global_replace, "Ctrl+Shift+H",
+                              "replace"))
         m.addAction(self._act("quick_open", "Ir para…", self.quick_open, "Ctrl+K", "arrow-right"))
 
         m = mb.addMenu("&Inserir")
@@ -748,6 +750,10 @@ class MainWindow(QMainWindow):
         if ed is not None and ed.textCursor().hasSelection():
             text = ed.textCursor().selectedText().replace(" ", " ")[:80]
         panel.focus_search(text)
+
+    def global_replace(self) -> None:
+        from .dialogs.global_replace import GlobalReplaceDialog
+        exec_dialog(GlobalReplaceDialog(self, self.ws))
 
     def quick_open(self) -> None:
         from .dialogs.quick_open import QuickOpen

@@ -184,3 +184,31 @@ def test_new_story_and_reader(main):
     main.reader_mode()  # F5 de novo volta à escrita
     pump(30)
     assert main.ws.current_view().__class__.__name__ == "DocumentView"
+
+
+def test_global_replace_with_preview_and_versions(project):
+    from noria.services import publication as pub
+    from noria.services import replace as rep
+    from noria.services.textdiff import diff_html
+    m = project.manuscript
+    b = m.books()[0]["id"]
+    ch1 = m.children(b)[0]["id"]
+    h1 = "<p>Tomé viu <b>Tomé</b> no espelho. Tomézinho riu.</p>"
+    m.save_content(ch1, h1, richtext.html_plain(h1))
+    ch2 = m.create("chapter", b, "Dois")
+    m.save_content(ch2, "<p>Chamaram Tomé de novo.</p>", "Chamaram Tomé de novo.")
+    wid = pub.create_work(project, "Obra", b)
+    vid = pub.publish_new(project, wid, pub.compose(project, ch1))
+    hits = rep.find(project, "Tomé")
+    assert len(hits) == 3  # palavra inteira: “Tomézinho” fica de fora
+    chosen = [h for h in hits if not (h.node_id == ch1 and h.start > 0)]  # pula a 2ª ocorrência do cap. 1
+    assert rep.apply(project, "Tomé", "Tomás", chosen) == 2
+    assert m.get(ch1)["plain"].startswith("Tomás viu Tomé no espelho. Tomézinho")
+    assert "<b>" in m.get(ch1)["content"] or "font-weight" in m.get(ch1)["content"]  # formatação preservada
+    assert m.get(ch2)["plain"].strip() == "Chamaram Tomás de novo."
+    # o texto de antes da troca continua no histórico
+    assert any("Tomé viu" in (project.revisions.get(r["id"]) or {}).get("content", "")
+               for r in project.revisions.list("node", ch1))
+    assert pub.version_blocks(project, vid)[0]["text"].startswith("Tomé viu Tomé")  # publicado não muda
+    html, st = diff_html("Tomé viu o mar", "Tomás viu o mar")
+    assert st == {"removidas": 1, "inseridas": 1} and "line-through" in html

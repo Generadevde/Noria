@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QLabel, QListWidget, QListWidgetItem, QTextBrowser,
+from PySide6.QtWidgets import (QPushButton, QDialog, QDialogButtonBox, QLabel, QListWidget, QListWidgetItem, QTextBrowser,
                                QVBoxLayout)
 
 from ...core.project import Project
@@ -74,6 +74,39 @@ class RevisionDialog(QDialog):
         from ..editor.textformat import clean_html
         view.setHtml(clean_html(rev.get("content", "")))
         lay.addWidget(view, 1)
+        # comparar com o texto atual (só leitura): o que saiu aparece riscado, o que entrou sublinhado
+        from PySide6.QtWidgets import QApplication, QCheckBox, QHBoxLayout
+        from ...services.richtext import html_plain
+        from ...services.textdiff import diff_html
+        from ..theme import theme
+        current = ""
+        if rev.get("target_type") == "node":
+            current = (p.manuscript.get(rev.get("target_id")) or {}).get("plain", "")
+        elif rev.get("target_type") == "note":
+            current = (p.notes.get(rev.get("target_id")) or {}).get("plain", "")
+        row = QHBoxLayout()
+        cmp = QCheckBox("Comparar com o texto atual")
+        stat = QLabel("")
+        stat.setProperty("role", "hint")
+
+        def toggle(on: bool) -> None:
+            if on:
+                body, st = diff_html(html_plain(rev.get("content", "")), current, theme["danger"], theme["success"])
+                view.setHtml(f"<div style='line-height:150%'>{body}</div>")
+                stat.setText(f"Riscado: só nesta versão ({st['removidas']} palavras) · sublinhado: só no texto atual "
+                             f"({st['inseridas']} palavras). Selecione um trecho e copie para recuperá-lo.")
+            else:
+                view.setHtml(clean_html(rev.get("content", "")))
+                stat.setText("")
+
+        cmp.toggled.connect(toggle)
+        copy = QPushButton("Copiar seleção")
+        copy.clicked.connect(lambda: QApplication.clipboard().setText(view.textCursor().selectedText()
+                                                                      .replace("\u2029", "\n")))
+        row.addWidget(cmp)
+        row.addWidget(stat, 1)
+        row.addWidget(copy)
+        lay.addLayout(row)
         hint = QLabel("Restaurar substitui o texto atual por esta versão. O texto atual é guardado antes no histórico, "
                       "então nada se perde.")
         hint.setWordWrap(True)
