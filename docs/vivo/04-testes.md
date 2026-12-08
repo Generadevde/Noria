@@ -33,12 +33,12 @@ Os testes que usam “IA” rodam com `tests/fake_provider.py` (provedor determi
 | T17 tópico e resposta encadeada | aprovado | `test_author_forum_topic_gets_replies`, `test_author_comment_gets_contextual_replies` |
 | T18 teorias antes da revelação | aprovado (com provedor de QA) | `test_theory_before_revelation_and_capsule` |
 | T19 cápsula antes/depois | aprovado | idem |
-| T20–T21 Power Scaling / nomes iguais | não executado (ausente; IDs por universo existem na projeção) | — |
-| T22 fã-clube | parcial (formação por interesse e adesão; sem papéis/eventos) | `test_interview_private_until_published_and_groups` |
+| T20–T21 Power Scaling / nomes iguais | parcial: Power Scaling por rodadas, com fontes e votos, aprovado (provedor de QA); personagens homônimos em universos diferentes não testados (IDs por universo existem na projeção) | `test_debate_rounds_sources_and_votes` |
+| T22 fã-clube | parcial (formação por interesse e adesão, identidade visual; sem papéis de liderança) | `test_interview_private_until_published_and_groups` |
 | T23 entrevista | aprovado | idem |
 | T24 enquete | aprovado | `test_polls_unique_and_consistent` |
-| T25 resenha de livro incompleto | não executado (ausente) | — |
-| T26 Wiki | não executado (ausente) | — |
+| T25 resenha de livro incompleto | parcial: a resenha só usa o que o leitor terminou e cita trechos reais (provedor de QA); não exibe “até o capítulo X” | `test_creation_context_only_finished_publications` |
+| T26 Wiki | aprovado (provedor de QA): só entram afirmações com fonte publicada, fato × interpretação | `test_wiki_claims_need_sources` |
 | T27 conselho editorial | aprovado (estrutural: nada vai para a comunidade; trechos conferidos) | `test_editorial_council_only_keeps_real_excerpts` |
 | T28–T29 comunidade compartilhada/isolada | parcial (adesão por projeto; isolamento por universo não implementado) | — |
 | T30 avançar e pausar | aprovado | `test_reading_is_consistent_and_paused_means_paused` |
@@ -56,9 +56,9 @@ Os testes que usam “IA” rodam com `tests/fake_provider.py` (provedor determi
 | T42 atualização/rollback | não executado (atualizador ausente) | — |
 | T43 ZIP/HTML malicioso | herdado da 1.0.0 (importação segura de ZIP); saídas do modelo são texto escapado | — |
 | T44 recalcular métricas | aprovado (contadores sempre por consulta aos registros) | `test_reading_is_consistent…` |
-| T45 fanfic/meme | não executado (ausente) | — |
+| T45 fanfic/meme | aprovado (provedor de QA): memes rotulados; ficção de fã desligada por padrão | `test_fan_creations_cited_labeled_and_optional` |
 | T46 leitura sem comunidade | aprovado | `test_new_story_and_reader` |
-| T47 notificações desligadas | não se aplica (não há notificações) | — |
+| T47 notificações desligadas | aprovado: tipos configuráveis e modo silencioso (sem avisos nem contador) | `test_community_pages_with_data` |
 | T48 projeto movido | parcial (UUID do projeto na projeção; sem catálogo de caminhos) | — |
 
 ## Anexo de expansão
@@ -74,13 +74,18 @@ Os testes que usam “IA” rodam com `tests/fake_provider.py` (provedor determi
 | E07 meta | aprovado | `test_goal_does_not_accept_or_close_and_response_persists` |
 | E08 resposta persiste | aprovado | idem |
 | E09 contrapetição | aprovado quando a população tem um cético elegível | `test_spontaneous_petition_counter_and_single_object` |
-| E10 debate | não executado (ausente) | — |
+| E10 debate | aprovado (provedor de QA): rodadas, réplicas, fontes e “evidência insuficiente” | `test_debate_rounds_sources_and_votes` |
 | E11 autor no fórum | aprovado | `test_author_forum_topic_gets_replies` |
 | E12 declaração autoral | parcial (voz do autor marcada; sem “esclarecimento canônico”) | — |
 | E21 previsão não retroativa | aprovado (teorias guardam as edições conhecidas e o texto original) | `test_theory_before_revelation_and_capsule` |
 | E22 revisão de teoria | aprovado | idem |
-| E13–E14, E17–E20 | não executado (ausente) | — |
-| E15 recomendações | parcial (descoberta com origem registrada no log) | — |
+| E13 iceberg | parcial (provedor de QA): mistério nasce de trecho publicado, nível por obscuridade, só o autor esclarece; evolução após revelação não testada | `test_fan_creations_cited_labeled_and_optional` |
+| E14 dossiê | aprovado (provedor de QA): cada seção aponta trecho existente da edição publicada | idem |
+| E17 reputação por contexto | não implementado | — |
+| E18 hipótese não contamina | parcial: “E se?” rotulado não canônico; a Wiki só aceita afirmações com fonte publicada | `test_wiki_claims_need_sources` |
+| E19 sessão | aprovado: entrar na sessão não marca leitura | `test_sessions_recommendations_and_private_messages` |
+| E20 releitura | parcial: sessões de releitura existem com limite de spoiler declarado; sem teste do veterano | — |
+| E15 recomendações | aprovado: indicação registrada com origem e resultado; não conta como leitura | `test_sessions_recommendations_and_private_messages` |
 | E16 crescimento | aprovado | `test_population_identity_and_growth` |
 | E23 segredo-canário | aprovado | `test_reader_never_sees_unread_or_private` |
 | E24 injeção | aprovado (estrutural) | idem |
@@ -122,5 +127,6 @@ Os testes que usam “IA” rodam com `tests/fake_provider.py` (provedor determi
 | Dicionário baixado é conferido (tamanho e SHA-256) | aprovado | `test_dictionary_download_is_verified` |
 | Sublinhado no editor sem alterar o texto | aprovado | `test_editor_underlines_without_changing_text` |
 | Teste da IA: caminho real numa cópia, comunidade intacta, relatório | aprovado (provedor de QA) | `test_ai_eval.py` (4 testes) |
+| Janela pequena (1024×600) e escala de 125–140%: sem rolagem lateral, Publicar/Escrivaninha/selo inteiros | aprovado | `test_small_window_keeps_essentials_without_side_scroll` + varredura de todas as telas em 4 tamanhos e 7 temas, sem avisos do Qt |
 | Qualidade real dos textos com o Qwen3 8B | não executado | a ferramenta está pronta; depende de rodar no notebook do autor |
 
