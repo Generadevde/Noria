@@ -201,8 +201,13 @@
   minuto) — só corre com a comunidade aberta e não pausada.
 - **Notificações**: escolha o que quer receber em Configurações; o modo silencioso desliga avisos e contador.
 - **Eventos** (Participar › Eventos › Novo evento): maratona de leitura, semana de teorias, concurso de criações
-  (fanart, resenha, meme…) ou perguntas ao autor. Os leitores entram se o evento combinar com eles; você pode
-  cancelar. Um concurso termina com uma premiação automática.
+  (fanart, resenha, meme…), perguntas ao autor, semana de releitura, retrospectiva, aniversário da obra ou lançamento
+  de um capítulo. O formulário mostra o efeito de cada tipo. Os leitores entram se o evento combinar com eles; você
+  pode cancelar. Um concurso termina com uma premiação automática.
+- **Fã-clubes**: com 6 membros ou mais aparecem líderes, escolhidos pela reputação na obra. **Reputação** (aba no
+  perfil de cada leitor): contada no que aconteceu, por obra e por área; muda com o tempo.
+- **Restaurar a comunidade**: Configurações da comunidade › Restaurar um backup…. A comunidade de agora é guardada
+  antes; seus textos não mudam.
 - **Premiações** (Cultura › Premiações › Nova premiação): os indicados saem dos registros; cada leitor vota uma vez
   por categoria e só no que conhece. **Rankings** (Descobrir) mostram os mais lidos, comentados e ativos por período.
 - **Fanarts** (Cultura): desenhos feitos por regras a partir de elementos de um trecho que o leitor leu — nunca

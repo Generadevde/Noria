@@ -27,9 +27,9 @@ HINTS = {"comunicado": "Anuncie obras, capítulos e novidades. Aparece em Notíc
          "novo_debate": "Power Scaling: dois personagens e as condições do confronto. Debate: duas interpretações. Só "
                         "quem leu até o limite argumenta.",
          "nova_sessao": "Quem acompanha a obra pode entrar. Entrar não marca nada como lido.",
-         "novo_evento": "Leitores que acompanham a obra decidem entrar. Maratona acelera a leitura de quem participa; "
-                        "semana de teorias, concurso e sessão de perguntas geram textos com a IA local, dentro do "
-                        "orçamento. O relógio só anda quando você avança.",
+         "novo_evento": "Leitores que acompanham a obra decidem entrar. Cada tipo tem um efeito concreto e "
+                        "registrado (veja abaixo do tipo). Textos só surgem com a IA local, dentro do orçamento. O "
+                        "relógio só anda quando você avança.",
          "responder_pergunta": "Sua resposta fica como rascunho privado até você publicar a entrevista."}
 
 
@@ -73,6 +73,11 @@ class FormsMixin:
         for k, v in culture.CREATION_TYPES.items():
             if k != "misterio":
                 self.c_ckind.addItem(v["label"], k)
+        self.c_launch = QComboBox()
+        self.c_launch.setToolTip("O capítulo que o lançamento divulga")
+        self.c_evinfo = QLabel("")
+        self.c_evinfo.setWordWrap(True)
+        self.c_evinfo.setProperty("role", "small")
         self.c_start = QSpinBox()
         self.c_start.setRange(0, 30)
         self.c_start.setSuffix(" dia(s) a partir de agora")
@@ -87,8 +92,9 @@ class FormsMixin:
         self.c_body = QPlainTextEdit()
         self.c_body.setProperty("kind", "composer")
         self.c_body.setMinimumHeight(160)
-        rows = [("Obra:", self.c_work), ("Tipo:", self.c_kind), ("Evento:", self.c_evkind),
-                ("Criação do concurso:", self.c_ckind), ("Começa em:", self.c_start), ("Duração:", self.c_days),
+        rows = [("Obra:", self.c_work), ("Tipo:", self.c_kind), ("Evento:", self.c_evkind), ("", self.c_evinfo),
+                ("Criação do concurso:", self.c_ckind), ("Capítulo lançado:", self.c_launch),
+                ("Começa em:", self.c_start), ("Duração:", self.c_days),
                 ("Limite de spoiler:", self.c_limit),
                 ("Categoria:", self.c_cat), ("Título:", self.c_subject), ("Lado A:", self.c_side_a),
                 ("Lado B:", self.c_side_b), ("Condições:", self.c_cond), ("Do capítulo:", self.c_first),
@@ -110,10 +116,15 @@ class FormsMixin:
         self.stack.addWidget(self.compose)
 
     def _event_kind_changed(self) -> None:
-        on = self.page == "novo_evento" and self.c_evkind.currentData() == "concurso"
-        self.c_ckind.setVisible(on)
-        if self.c_labels.get(self.c_ckind):
-            self.c_labels[self.c_ckind].setVisible(on)
+        from ...community import events as evm
+        ev = self.page == "novo_evento"
+        kind = self.c_evkind.currentData()
+        for w, on in ((self.c_ckind, ev and kind == "concurso"), (self.c_launch, ev and kind == "lancamento"),
+                      (self.c_evinfo, ev)):
+            w.setVisible(on)
+            if self.c_labels.get(w):
+                self.c_labels[w].setVisible(on)
+        self.c_evinfo.setText(evm.EVENT_KINDS.get(kind, {}).get("effect", ""))
 
     def _fill_limits(self) -> None:
         s = self.ensure_store()
@@ -124,6 +135,9 @@ class FormsMixin:
             self.c_limit.addItem(f"Quem leu até: {p['title']}", p["uid"])
         if self.c_limit.count() > 1:
             self.c_limit.setCurrentIndex(self.c_limit.count() - 1)
+        self.c_launch.clear()
+        for p in reversed(pubs):
+            self.c_launch.addItem(p["title"], p["uid"])
         n = max(1, len(pubs))
         self.c_first.setMaximum(n)
         self.c_last.setMaximum(n)
@@ -177,6 +191,7 @@ class FormsMixin:
         vis = {self.c_work: free, self.c_limit: (free and mode not in ("comunicado", "nova_sessao", "novo_evento")) or
                mode == "status_teoria", self.c_cat: mode in ("novo_topico", "nova_peticao"),
                self.c_evkind: ev, self.c_ckind: ev and self.c_evkind.currentData() == "concurso",
+               self.c_launch: ev and self.c_evkind.currentData() == "lancamento", self.c_evinfo: ev,
                self.c_start: ev, self.c_days: ev,
                self.c_subject: free, self.c_pos: respond_pet or mode in ("status_teoria", "responder_pergunta"),
                self.c_kind: mode == "novo_debate", self.c_side_a: mode == "novo_debate",
@@ -188,6 +203,8 @@ class FormsMixin:
             w.setVisible(on)
             if self.c_labels.get(w):
                 self.c_labels[w].setVisible(on)
+        if ev:
+            self._event_kind_changed()
         self.c_title.setText(TITLES[mode])
         self.c_hint.setText(HINTS.get(mode, "Comunidade simulada · offline. O que você escreve aqui é a sua voz de "
                                             "autor; não altera o manuscrito nem vira fato canônico."))
@@ -253,7 +270,9 @@ class FormsMixin:
                 uid = evm.create_event(s, self.c_work.currentData(), self.c_evkind.currentData(),
                                        self.c_subject.text(), body, starts_in_days=self.c_start.value(),
                                        days=self.c_days.value(), creation_kind=self.c_ckind.currentData()
-                                       if self.c_evkind.currentData() == "concurso" else None)
+                                       if self.c_evkind.currentData() == "concurso" else None,
+                                       publication_uid=self.c_launch.currentData()
+                                       if self.c_evkind.currentData() == "lancamento" else None)
                 self.go("evento", uid)
             elif self.page == "nova_sessao":
                 a, b = sorted((self.c_first.value(), self.c_last.value()))
@@ -369,6 +388,7 @@ class FormsMixin:
         row = QHBoxLayout()
         row.addWidget(pbutton("Salvar configurações", "primary", "check", self._save_config, env=ENV))
         row.addWidget(pbutton("Backup da comunidade", None, "shield-check", self._backup, env=ENV))
+        row.addWidget(pbutton("Restaurar um backup…", None, "archive-restore", self._restore, env=ENV))
         row.addWidget(pbutton("Cancelar textos na fila", "ghost", "x", self._cancel_jobs, env=ENV))
         row.addStretch(1)
         pg.add_layout(row)
@@ -472,6 +492,68 @@ class FormsMixin:
     def _backup(self) -> None:
         path = cl.backup(self.ensure_store(), self.ws.config)
         self.toast(f"Backup da comunidade: {path}", 9000)
+
+    def _restore(self) -> None:
+        """Escolher uma cópia e voltar a ela. A comunidade atual é guardada antes; o manuscrito nunca é tocado."""
+        from PySide6.QtWidgets import QDialog, QDialogButtonBox, QListWidget, QListWidgetItem
+        from datetime import datetime
+        if self.worker is not None or self._adv_worker is not None:
+            info(self, "Restaurar", "Espere a geração de textos ou o avanço do tempo terminar (ou pare a geração).")
+            return
+        items = cl.list_backups(self.ws.config)
+        if not items:
+            info(self, "Restaurar", "Ainda não há cópias da comunidade. Elas são feitas ao sair do NÓRIA e pelo botão "
+                                    "“Backup da comunidade”.")
+            return
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Restaurar a comunidade")
+        lay = QVBoxLayout(dlg)
+        lay.addWidget(label("Escolha a cópia. A comunidade de agora é guardada antes, então dá para voltar atrás. "
+                            "Seus textos e publicações no projeto não mudam.", "small", wrap=True))
+        lst = QListWidget()
+        for it in items:
+            when_ = datetime.fromtimestamp(it["mtime"]).strftime("%d/%m/%Y %H:%M")
+            kind = ("antes de restaurar" if it["name"].startswith("seguranca-") else
+                    "antes de atualizar" if "antes-da-v" in it["name"] else "cópia")
+            txt = (f"{when_} · {kind} · {it['readers']} perfis · {it['size'] / 1e6:.1f} MB" if it["ok"]
+                   else f"{when_} · {it['name']} · não abre (danificada?)")
+            row = QListWidgetItem(txt)
+            row.setData(Qt.ItemDataRole.UserRole, str(it["path"]))
+            if not it["ok"]:
+                row.setFlags(row.flags() & ~Qt.ItemFlag.ItemIsEnabled)
+            lst.addItem(row)
+        lst.setCurrentRow(0)
+        lay.addWidget(lst)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        bb.button(QDialogButtonBox.StandardButton.Ok).setText("Restaurar esta cópia")
+        bb.button(QDialogButtonBox.StandardButton.Cancel).setText("Cancelar")
+        bb.accepted.connect(dlg.accept)
+        bb.rejected.connect(dlg.reject)
+        lay.addWidget(bb)
+        dlg.resize(560, 380)
+        if dlg.exec() != QDialog.DialogCode.Accepted or lst.currentItem() is None:
+            return
+        chosen = lst.currentItem().data(Qt.ItemDataRole.UserRole)
+        self.restore_backup(chosen)
+
+    def restore_backup(self, path: str) -> None:
+        self._rhythm.stop()
+        if self.store is not None:
+            self.store.close()
+            self.store = None
+        try:
+            safety = cl.restore(self.ws.config, Path(path))
+        except (ValueError, OSError) as exc:
+            error(self, "Restaurar", f"Não foi possível restaurar: {exc}. A comunidade atual continua como estava.")
+            self.ensure_store()
+            self.refresh()
+            return
+        from .shell import PAGE_SIZE
+        self.ensure_store()
+        self.limit = PAGE_SIZE
+        self.refresh()
+        self.ws.sync_community()  # o que foi publicado depois da cópia volta a ser entregue (idempotente)
+        self.toast(f"Comunidade restaurada. A de antes ficou guardada em {safety.name}.", 9000)
 
     def _cancel_jobs(self) -> None:
         n = gen.cancel_all(self.ensure_store())

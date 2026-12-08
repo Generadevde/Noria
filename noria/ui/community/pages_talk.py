@@ -616,10 +616,19 @@ class TalkMixin:
         self.pg.add(self.group_card(s, g))
         ms = iv.members(s, g["uid"])
         founder = g["founder_uid"]
+        active = [m for m in ms if not m["left_sim"]]
         self.section("Líderes", icon_name="crown")
         self.pg.add(ClickRow("crown", f"@{s.val('SELECT handle FROM readers WHERE uid = ?', (founder,), '?')}",
                              "fundador(a)", lambda: self.go("leitor", founder), ENV))
-        active = [m for m in ms if not m["left_sim"]]
+        from ...community.reputation import scores
+        rep = scores(s, g["work_uid"])
+        leaders = [m for m in active if m["role"] == "lider"]
+        for m in leaders:
+            self.pg.add(ClickRow("crown", f"@{m['handle']}", f"líder · reputação {rep.get(m['reader_uid'], 0):.0f} "
+                                 "nesta obra", lambda u=m["reader_uid"]: self.go("leitor", u), ENV))
+        slots = iv.leader_slots(len(active))
+        self.note("Os líderes são escolhidos pela reputação na obra (contada nos registros) e mudam com o tempo."
+                  if slots else "Com 6 membros ou mais, o clube passa a ter líderes escolhidos pela reputação na obra.")
         self.section(f"Membros · {len(active)}", icon_name="users")
         host = QWidget()
         flow = FlowLayout(host, spacing=6)
@@ -690,9 +699,9 @@ class EventsMixin:
                   "calendar-days", [("Novo evento", "primary", "plus", lambda: self.go("novo_evento"))])
         items = [e for e in evm.events(s) if not self.current_work() or e["work_uid"] == self.current_work()]
         if not items:
-            self.empty("calendar-days", "Nenhum evento ainda", "Maratona de leitura, semana de teorias, concurso de "
-                       "criações ou sessão de perguntas. Nada acontece sem você criar.", "Novo evento",
-                       lambda: self.go("novo_evento"))
+            self.empty("calendar-days", "Nenhum evento ainda", "Maratona, semana de teorias, concurso, sessão de "
+                       "perguntas, semana de releitura, retrospectiva, aniversário da obra ou lançamento. Nada "
+                       "acontece sem você criar.", "Novo evento", lambda: self.go("novo_evento"))
             return
         for e in items:
             self.pg.add(self.event_card(s, e))
@@ -733,8 +742,27 @@ class EventsMixin:
         if e["kind"] == "perguntas" and e["interview_uid"]:
             self.pg.add(pbutton("Abrir a entrevista", "soft", "mic", lambda: self.go("entrevista", e["interview_uid"]),
                                 env=ENV), 0, Qt.AlignmentFlag.AlignLeft)
+        if e["kind"] == "releitura":
+            self.pg.add(StatRow([(str(res.get("rereads", 0)), "releituras registradas"),
+                                 (str(res.get("rereaders", 0)), "leitores voltaram aos capítulos")]))
+            if e.get("session_uid"):
+                th = s.val("SELECT thread_uid FROM reading_sessions WHERE uid = ?", (e["session_uid"],))
+                if th:
+                    self.pg.add(pbutton("Abrir a leitura coletiva de releitura", "soft", "users-round",
+                                        lambda: self.go("topico", th), env=ENV), 0, Qt.AlignmentFlag.AlignLeft)
+        if e["kind"] in evm.DISCOVERY:
+            stats = [(str(res.get("discovered", 0)), "leitores descobriram a obra por causa do evento")]
+            if e["kind"] == "lancamento":
+                stats.append((str(res.get("launch_finished", 0)), f"terminaram “{res.get('launch_title', '')}” "
+                                                                   "durante o lançamento"))
+            self.pg.add(StatRow(stats))
+        if e.get("thread_uid"):
+            self.pg.add(StatRow([(str(res.get("posts", 0)), "respostas no tópico do evento")]))
+            self.pg.add(pbutton("Abrir o tópico do evento", "soft", "message-square",
+                                lambda: self.go("topico", e["thread_uid"]), env=ENV), 0, Qt.AlignmentFlag.AlignLeft)
         from ...community import simulation as simm
-        if simm.setting(s, "ia_ativa") != "1" and e["kind"] in ("semana_teorias", "concurso", "perguntas"):
+        if simm.setting(s, "ia_ativa") != "1" and e["kind"] in ("semana_teorias", "concurso", "perguntas", "releitura",
+                                                                "retrospectiva", "aniversario"):
             self.note("Sem a IA local ligada, os leitores entram no evento mas não escrevem textos.")
         parts = evm.participants(s, e["uid"])
         self.section(f"Participantes · {e['participants']}", icon_name="users")

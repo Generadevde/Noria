@@ -535,6 +535,22 @@ def mark_outbox(p: Project, outbox_id: int, ok: bool, err: str = "") -> None:
         p.db.execute("UPDATE pub_outbox SET attempts = attempts + 1, error = ? WHERE id = ?", (err[:500], outbox_id))
 
 
+def redeliver_all(p: Project, store) -> int:
+    """Depois de restaurar a comunidade: reenvia TODO o histórico de publicações deste projeto, em ordem. A projeção é
+    idempotente, então só entra o que a cópia restaurada ainda não tinha."""
+    if not has_schema(p):
+        return 0
+    n = 0
+    for row in p.db.query("SELECT * FROM pub_outbox ORDER BY id"):
+        if store.apply_projection(row["action"], json.loads(row["payload"])):
+            n += 1
+        if row["status"] != "entregue":
+            mark_outbox(p, row["id"], True)
+    if n:
+        p.notify("publications")
+    return n
+
+
 def reconcile(p: Project, store) -> tuple[int, int]:
     """Entrega à comunidade tudo o que ficou pendente (inclusive após queda). Idempotente."""
     ok = fail = 0

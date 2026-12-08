@@ -12,7 +12,7 @@ Legenda: **validado** (testes automatizados passando + uso pela interface) · **
 | 2. Publicações | validado | preparar/publicar em dois passos com prévia, composição explícita (capítulo + cenas + separadores), publicar seleção, fila (reordenar, cancelar), errata e nova edição (UID de parágrafo preservado), arquivar/retirar/voltar a circular, outbox idempotente, tela Publicações, leitura de cada edição | publicação agendada (opcional), página de obra com capa, exportação da biblioteca publicada |
 | 3. Primeiros leitores | implementado sem teste com IA real | perfis persistentes por semente, leitura simulada por blocos e por edição, reações procedurais, fila de geração com orçamento, contexto restrito ao lido, validação de citações/spoiler/duplicata, comentários ancorados em parágrafos, respostas encadeadas com limite, autor comenta e recebe respostas, memória individual, provedor local, geração em thread, inspetor técnico | **avaliação humana com modelo real no notebook** (a ferramenta existe: *IA local › Testar com meus capítulos*; falta rodar e dar nota), índice de fatos/alegações por capítulo, análise de capítulos maiores que o contexto em várias passagens |
 | 4. Comunidade social | implementado | feed em cartões com filtros, fórum (categorias, fixados, populares, citações, moderação, seguir), teorias, enquetes, **pesquisa comunitária**, **mensagens privadas**, notificações configuráveis, curtidas, perfil do autor | avaliação com IA real |
-| 5. Identidade do fandom | implementado sem teste com IA real | petições, cápsulas do tempo, entrevistas, fã-clubes, **debates e Power Scaling**, **Wiki pública com citações**, **resenhas, dossiês, memes, “E se?”, iceberg**, leituras coletivas, indicações, **eventos, premiações, rankings, fanarts** | papéis em grupos |
+| 5. Identidade do fandom | implementado sem teste com IA real | petições, cápsulas do tempo, entrevistas, fã-clubes, **debates e Power Scaling**, **Wiki pública com citações**, **resenhas, dossiês, memes, “E se?”, iceberg**, leituras coletivas, indicações, **eventos, premiações, rankings, fanarts**, **líderes de fã-clubes e reputação por contexto** | — |
 | 6. Integração 1.0 | parcial | adesão por projeto, backups da comunidade, tutoriais, benchmark até 5.000 perfis, **reformulação visual** (temas por ambiente, navegação, Escrivaninha, leitura de livro, comunidade social) | comunidades isoladas por universo, moderação por nível de linguagem |
 | 7. Expansões | parcial | conselho editorial privado; **ficção de fã opcional** (rotulada); **fanarts procedurais**; **corretor ortográfico**; **teste da IA pelos capítulos** | mapas, relações em grafo |
 | 8. Distribuição | ausente | — | atualizador, instalador Windows |
@@ -30,7 +30,7 @@ Concluída nesta etapa; detalhes, validação item a item e o que ficou de fora 
    soam diferentes? Citam certo? Algum spoiler? Português natural? Tempo aceitável? Ajustar orçamento/contexto.
 2. Com o relatório em mãos, ajustar os prompts dos tipos com nota baixa (o caminho de geração é o mesmo da
    comunidade, então a melhora vale para os dois).
-3. Papéis em grupos, mapas e relações em grafo.
+3. Moderação por nível de linguagem e controles de bem-estar (ocultar números, silenciar perfis), tutoriais novos, mapas e relações em grafo.
 
 ## Matriz do anexo de expansão comunitária
 

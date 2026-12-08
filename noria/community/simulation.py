@@ -41,6 +41,7 @@ class AdvanceReport:
     likes: int = 0
     event_joins: int = 0
     award_votes: int = 0
+    rereads: int = 0
     notes: list[str] = field(default_factory=list)
 
     def summary(self) -> str:
@@ -66,6 +67,8 @@ class AdvanceReport:
             parts.append(f"{self.event_joins} inscrições em eventos")
         if self.award_votes:
             parts.append(f"{self.award_votes} votos em premiações")
+        if self.rereads:
+            parts.append(f"{self.rereads} releituras")
         if self.sessions:
             parts.append(f"{self.sessions} entradas em leituras coletivas")
         return ", ".join(parts) + "."
@@ -112,8 +115,9 @@ def advance(store: CommunityStore, hours: float) -> AdvanceReport:
     readers = [decode(r) for r in store.q("SELECT * FROM readers WHERE active = 1 AND joined_sim <= ? ORDER BY uid",
                                           (sim1,))]
     job_candidates: list[tuple[float, dict, dict, float]] = []
-    from .events import reading_boost
-    boost = reading_boost(store, sim0, sim1)  # maratonas de leitura ativas
+    from .events import discovery_boost, reading_boost
+    boost = reading_boost(store, sim0, sim1)  # maratonas e lançamentos ativos
+    dboost = discovery_boost(store, sim0, sim1)  # lançamentos e aniversários: mais gente fica sabendo da obra
     with store.tx():
         for rd in readers:
             r_uid, tier, tr, pf = rd["uid"], rd["tier"], rd["traits"], rd["prefs"]
@@ -124,13 +128,17 @@ def advance(store: CommunityStore, hours: float) -> AdvanceReport:
                 aff = affinity(r_uid, w_uid, tr)
                 if (r_uid, w_uid) not in follows:
                     rate = DISCOVER_PER_DAY.get(tier, 0.1) * (0.3 + aff) * (1 + 0.15 * math.log1p(finishers[w_uid]))
-                    if rng.random() >= 1 - math.exp(-(hours / 24) * rate):
+                    factor, origin = dboost.get(w_uid, (1.0, ""))
+                    roll = rng.random()
+                    if roll >= 1 - math.exp(-(hours / 24) * rate * factor):
                         continue
+                    # descobriu por causa do evento? (só se sem ele não teria descoberto agora)
+                    by_event = bool(origin) and roll >= 1 - math.exp(-(hours / 24) * rate)
                     t = sim0 + rng.random() * (sim1 - sim0)
                     store.x("INSERT OR IGNORE INTO social_edges (a_uid, b_uid, kind, weight, updated_sim) VALUES "
                             "(?, ?, 'segue_obra', ?, ?)", (r_uid, w_uid, aff, t))
                     follows.add((r_uid, w_uid))
-                    store.log(t, "descobriu", r_uid, w_uid, "")
+                    store.log(t, "descobriu", r_uid, w_uid, f"evento:{origin}" if by_event else "")
                     rep.discovered += 1
                 for p in wpubs:
                     if words_budget <= 0:
@@ -226,6 +234,7 @@ def advance(store: CommunityStore, hours: float) -> AdvanceReport:
         ev = events.event_step(store, rng, sim0, sim1, max(0, budget - rep.jobs) if text_on else 0)
         rep.jobs += ev["jobs"]
         rep.event_joins = ev["joined"]
+        rep.rereads = ev.get("rereads", 0)
         rep.award_votes = events.award_step(store, rng, sim0, sim1)
         rep.likes = culture.like_step(store, rng, sim0, sim1)
         culture.recompute_iceberg(store)

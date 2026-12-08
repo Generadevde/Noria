@@ -133,8 +133,22 @@ def test_schema_upgrade_makes_backup(tmp_path):
     con.commit()
     con.close()
     store = CommunityStore(path)
-    assert store.val("PRAGMA user_version") == 6
-    assert (path.parent / "backups" / "comunidade-antes-da-v6.noria").exists()
+    assert store.val("PRAGMA user_version") == 7
+    assert (path.parent / "backups" / "comunidade-antes-da-v7.noria").exists()
+    assert {"publication_uid", "thread_uid", "session_uid"} <= {r[1] for r in store.q("PRAGMA table_info(events)")}
+    store.close()
+    # uma comunidade da versão 6 (com eventos) também sobe para a 7 sem perder nada
+    con = sqlite3.connect(path)
+    for c in ("publication_uid", "thread_uid", "session_uid"):
+        con.execute(f"ALTER TABLE events DROP COLUMN {c}")
+    con.execute("DROP INDEX idx_activity_kind")
+    con.execute("INSERT INTO events (uid, kind, title, start_sim, end_sim, created_sim, created_at) VALUES "
+                "('e1', 'maratona', 'Antiga', 0, 1, 0, '')")
+    con.execute("PRAGMA user_version = 6")
+    con.commit()
+    con.close()
+    store = CommunityStore(path)
+    assert store.val("PRAGMA user_version") == 7 and store.val("SELECT title FROM events WHERE uid = 'e1'") == "Antiga"
     store.close()
 
 

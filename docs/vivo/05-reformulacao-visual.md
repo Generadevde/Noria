@@ -114,7 +114,7 @@ ambiente.
 | Temas consistentes? | Um gerador de folha de estilos para todos; contraste testado em todos os temas. |
 | Legível em telas menores? | Testes e capturas em 1366×768; a barra geral se recolhe; colunas laterais só em telas largas; nomes que quebram linha em colunas estreitas. |
 | Dados anteriores preservados? | Nenhuma migração no projeto; comunidade só ganhou tabelas novas (versões 5 e 6, aditivas, com cópia de segurança antes de atualizar). |
-| Testes anteriores passam? | Sim: **113 testes** passando (os de interface foram atualizados para a nova tela, mantendo o que verificam). |
+| Testes anteriores passam? | Sim: **120 testes** passando (os de interface foram atualizados para a nova tela, mantendo o que verificam). |
 | Projetos vazios e grandes? | Todas as áreas abrem sem leitores (`test_community_empty_states`) e com dados; medição com 5.000 perfis: 0,58 s por dia simulado, fora da tela. |
 | A geração congela o editor? | Não: geração e avanço de populações grandes rodam em threads próprias. |
 | Leitores acessam informação privada? | Não: a comunidade só recebe blocos publicados; criações e verbetes usam só o que cada leitor terminou de ler (testes de privacidade). |
@@ -126,6 +126,20 @@ Feito nesta etapa (antes listado como “não feito”):
 - **Eventos** (área própria em *Participar*): maratona de leitura (leitores participantes leem 1,6× mais rápido),
   semana de teorias, concurso de criações (de um tipo escolhido, encerra com premiação automática) e perguntas ao
   autor (abre uma entrevista). Você cria e pode cancelar; os leitores decidem entrar segundo o perfil. Capturas 23–24.
+  Depois da revisão vieram mais quatro: **semana de releitura** (abre uma leitura coletiva de releitura; quem
+  participa volta só a capítulos que já terminou, e cada releitura fica registrada), **retrospectiva** e
+  **aniversário da obra** (abrem um tópico com números contados nos registros — sem registro, a linha não aparece) e
+  **lançamento** de um capítulo (mais leitores descobrem a obra; cada descoberta causada pelo evento fica marcada com
+  a origem). Capturas 30–31.
+- **Cargos nos fã-clubes**: com 6 membros ou mais o clube ganha líderes (um a cada 12 membros, até 3), escolhidos
+  pela reputação na obra; quem já lidera só sai se cair para fora da folga, e cada troca fica no histórico. Captura 32.
+- **Reputação dos leitores**: não é atributo do perfil — é contada nos registros (teorias confirmadas e apoiadas,
+  curtidas e respostas recebidas, criações premiadas, argumentos com fonte, petições que bateram a meta, verbetes
+  aprovados), separada por obra e por área, com nível (iniciante, em ascensão, reconhecido, referência). Aba
+  “Reputação” no perfil. Captura 33.
+- **Restaurar a comunidade** (Configurações da comunidade › Restaurar um backup…): lista as cópias com data e número
+  de perfis, confere a integridade, guarda a comunidade atual antes de trocar e, depois, reenvia o que você publicou
+  depois da cópia (sem duplicar). O manuscrito nunca é tocado.
 - **Premiações** (*Cultura*): indicados tirados dos registros (capítulos mais lidos, teorias, criações, comentários,
   leitores, personagem mais citado), mínimo de dois por categoria, um voto por leitor e categoria, e só vota quem
   conhece o indicado. Resultado com barras e vencedor. Captura 25.
@@ -160,4 +174,5 @@ Todas em `docs/vivo/img/` (1366×768; algumas também em 1920×1080), geradas po
 08 biblioteca · 09 obra · 10 leitura social · 11 gaveta do trecho · 12 fórum · 13 tópico · 14 petição · 15 debate ·
 16 leitores · 17 perfil de leitor · 18 perfil do autor · 19 notificações · 20 simulação · 21 configurações ·
 22 aparência e temas · 23 eventos · 24 concurso de fanarts · 25 premiação · 26 rankings · 27 fanarts ·
-28 corretor ortográfico · 29 IA local (com o teste pelos capítulos).
+28 corretor ortográfico · 29 IA local (com o teste pelos capítulos) · 30 semana de releitura ·
+31 tópico da retrospectiva · 32 fã-clube com líderes · 33 reputação no perfil.

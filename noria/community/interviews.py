@@ -203,4 +203,48 @@ def group_step(store: CommunityStore, rng: random.Random, sim0: float, sim1: flo
                         (existing["uid"], u, t))
                 store.log(t, "entrou_grupo", u, existing["uid"], existing["name"])
                 changes += 1
+        changes += update_leaders(store, dict(existing), sim1)
+    return changes
+
+
+ROLES = {"fundador": "fundador(a)", "lider": "líder", "membro": "membro"}
+
+
+def leader_slots(n_members: int) -> int:
+    """Clubes pequenos não precisam de líderes além de quem fundou; depois, um a cada 12 membros (até 3)."""
+    return 0 if n_members < 6 else min(3, 1 + n_members // 12)
+
+
+def update_leaders(store: CommunityStore, g: dict, t: float) -> int:
+    """Líderes são os membros com mais reputação na obra do clube (contada nos registros). Quem já lidera só sai se
+    cair para fora da folga (evita troca a cada avanço). Mudanças ficam no histórico."""
+    from .reputation import scores
+    active = [r[0] for r in store.q("SELECT reader_uid FROM group_members WHERE group_uid = ? AND left_sim IS NULL AND "
+                                    "role != 'fundador' ORDER BY reader_uid", (g["uid"],))]
+    n_all = len(active) + (1 if g.get("founder_uid") else 0)
+    slots = leader_slots(n_all)
+    rep = scores(store, g["work_uid"]) if active else {}
+    ranked = sorted((u for u in active if rep.get(u, 0) > 0), key=lambda u: (-rep[u], u))
+    current = {r[0] for r in store.q("SELECT reader_uid FROM group_members WHERE group_uid = ? AND role = 'lider' AND "
+                                     "left_sim IS NULL", (g["uid"],))}
+    keep = {u for u in current if u in ranked[:slots + 1]}
+    new = list(keep)
+    for u in ranked:
+        if len(new) >= slots:
+            break
+        if u not in new:
+            new.append(u)
+    new_set = set(new[:slots]) if slots else set()
+    changes = 0
+    for u in current - new_set:
+        store.x("UPDATE group_members SET role = 'membro' WHERE group_uid = ? AND reader_uid = ?", (g["uid"], u))
+        store.log(t, "deixou_lideranca", u, g["uid"], g["name"])
+        changes += 1
+    for u in new_set - current:
+        store.x("UPDATE group_members SET role = 'lider' WHERE group_uid = ? AND reader_uid = ?", (g["uid"], u))
+        store.log(t, "lideranca", u, g["uid"], f"{g['name']} · reputação {rep.get(u, 0):.0f} na obra")
+        changes += 1
+    # quem saiu do clube deixa de liderar
+    store.x("UPDATE group_members SET role = 'membro' WHERE group_uid = ? AND role = 'lider' AND left_sim IS NOT NULL",
+            (g["uid"],))
     return changes

@@ -142,6 +142,9 @@ def main() -> int:
                               "Mostre a biblioteca como você imagina.", days=3, creation_kind="fanart")
         evm.create_event(view.store, pu["work_uid"], "maratona", "Maratona do fim de semana", days=2,
                          starts_in_days=1)
+        ev_re = evm.create_event(view.store, pu["work_uid"], "releitura", "Semana de releitura", days=6)
+        ev_retro = evm.create_event(view.store, pu["work_uid"], "retrospectiva", "Retrospectiva", days=6,
+                                    starts_in_days=3)
         prov = CultureProvider()
         aw = None
         for i in range(6):
@@ -170,11 +173,25 @@ def main() -> int:
     if a.qa_texts:
         more = [("23-eventos", ("community", "eventos")), ("24-evento", ("community", "evento", ev)),
                 ("25-premiacao", ("community", "premiacao", aw)), ("26-rankings", ("community", "rankings")),
-                ("27-fanarts", ("community", "fanarts"))]
+                ("27-fanarts", ("community", "fanarts")), ("30-evento-releitura", ("community", "evento", ev_re))]
+        th_retro = evm.event(view.store, ev_retro)["thread_uid"]
+        if th_retro:
+            more.append(("31-retrospectiva", ("community", "topico", th_retro)))
+        g = view.store.val("SELECT uid FROM groups LIMIT 1")
+        if g:
+            more.append(("32-fa-clube", ("community", "grupo", g)))
         for name, ref in more:
             win.ws.open(ref)
             view.toast_w.hide()
             grab(name)
+        from noria.community.reputation import scores
+        rs = scores(view.store, pu["work_uid"])
+        if rs:
+            view.filters["perfil"] = "reputacao"
+            win.ws.open(("community", "leitor", max(rs, key=rs.get)))
+            view.toast_w.hide()
+            grab("33-reputacao")
+            view.filters["perfil"] = "atividade"
     r = view.store.val("SELECT reader_uid FROM reader_progress WHERE status = 'concluido' ORDER BY reader_uid LIMIT 1")
     win.ws.open(("community", "leitor", r))
     grab("17-perfil-leitor")

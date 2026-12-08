@@ -525,7 +525,12 @@ class PagesMixin:
         n = g.get("members") if g.get("members") is not None else s.val(
             "SELECT COUNT(*) FROM group_members WHERE group_uid = ? AND left_sim IS NULL", (g["uid"],), 0)
         founder = s.val("SELECT handle FROM readers WHERE uid = ?", (g["founder_uid"],), "?")
-        col.addWidget(label(f"Fã-clube · {n} membros · fundado por @{founder}", "small"))
+        leaders = [r[0] for r in s.q("SELECT r.handle FROM group_members m JOIN readers r ON r.uid = m.reader_uid WHERE "
+                                     "m.group_uid = ? AND m.role = 'lider' AND m.left_sim IS NULL ORDER BY r.handle",
+                                     (g["uid"],))]
+        col.addWidget(label(f"Fã-clube · {n} membros · fundado por @{founder}" +
+                            (f" · líderes: {', '.join('@' + h for h in leaders)}" if leaders else ""), "small",
+                            wrap=True))
         top.addLayout(col, 1)
         inner.addLayout(top)
         if g["description"]:

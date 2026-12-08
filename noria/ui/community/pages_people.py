@@ -317,9 +317,19 @@ class PeopleMixin:
                          "heart-handshake")):
             stats.addWidget(StatTile(str(v), t, i, ENV), 1)
         self.pg.add_layout(stats)
+        from ...community import reputation as repm
+        rep = repm.reputation(s, d["uid"])
+        known = [r for r in rep if r["level"] != "iniciante"][:4]
+        if known:  # reconhecimento conquistado (varia por obra e área; contado nos registros)
+            host = QWidget()
+            flow = FlowLayout(host, spacing=6)
+            for r in known:
+                flow.addWidget(chip(f"{r['level'].capitalize()} em {r['label'].lower()} · {r['work']}", "success",
+                                    f"{r['evidence']}. Reputação calculada dos registros desta comunidade."))
+            self.pg.add(host)
         tab = self.filters.get("perfil", "atividade")
         seg = Segmented([("atividade", "Atividade"), ("comentarios", "Comentários"), ("teorias", "Teorias"),
-                         ("contribuicoes", "Contribuições"), ("leituras", "Leituras")], tab)
+                         ("contribuicoes", "Contribuições"), ("reputacao", "Reputação"), ("leituras", "Leituras")], tab)
         seg.changed.connect(lambda k: (self.filters.__setitem__("perfil", k), self.refresh(keep_scroll=True)))
         self.pg.add(seg)
         if tab == "comentarios":
@@ -360,9 +370,30 @@ class PeopleMixin:
             for w in ws_:
                 self.pg.add(ClickRow("book-marked", f"Wiki: {w['title']}", when(w["sim_time"]),
                                      lambda u=w["page_uid"]: self.go("wiki_pagina", u), ENV))
+            from ...community.interviews import ROLES
             for g in gs:
-                self.pg.add(ClickRow("heart-handshake", g["name"], "membro do fã-clube",
-                                     lambda u=g["uid"]: self.go("grupo", u), ENV))
+                role = s.val("SELECT role FROM group_members WHERE group_uid = ? AND reader_uid = ?", (g["uid"], d["uid"]),
+                             "membro")
+                self.pg.add(ClickRow("crown" if role in ("lider", "fundador") else "heart-handshake", g["name"],
+                                     f"{ROLES.get(role, role)} do fã-clube", lambda u=g["uid"]: self.go("grupo", u), ENV))
+        elif tab == "reputacao":
+            self.note("A reputação não é um atributo do perfil: é contada no que aconteceu (teorias confirmadas, "
+                      "curtidas e respostas recebidas, criações premiadas, argumentos com fonte, petições, verbetes). "
+                      "Muda com o tempo e é diferente em cada obra e em cada área.")
+            if not rep:
+                self.note("Ainda sem reputação: nada registrado que outros leitores tenham reconhecido.")
+            for r in rep:
+                card = Card("row", margins=(10, 8, 10, 8), spacing=2)
+                top = QHBoxLayout()
+                from .common import icon_pix
+                top.addWidget(icon_pix(r["icon"], 16, "accent"))
+                top.addWidget(label(f"{r['label']} · {r['work']}", "body"), 1)
+                top.addWidget(chip(r["level"], "success" if r["level"] != "iniciante" else "info"))
+                card.lay.addLayout(top)
+                pts = f"{r['score']:g}".replace(".", ",")
+                card.lay.addWidget(label(f"{r['evidence']} · {pts} pontos", "small", wrap=True))
+                card.lay.addWidget(Meter(min(1.0, r["score"] / 40), height=4))
+                self.pg.add(card)
         elif tab == "leituras":
             for r in s.q("SELECT rp.*, p.title, p.work_uid FROM reader_progress rp JOIN publications p ON p.uid = "
                          "rp.publication_uid WHERE rp.reader_uid = ? ORDER BY rp.started_sim DESC", (d["uid"],)):
@@ -385,7 +416,8 @@ class PeopleMixin:
     ACT_ICONS = {"descobriu": "compass", "concluiu": "book-open", "abandonou": "circle", "comentou": "message-circle",
                  "topico": "message-square", "postou": "message-circle", "peticao": "flag", "assinou": "flag",
                  "teoria": "lightbulb", "perguntou": "mic", "grupo": "heart-handshake", "entrou_grupo": "heart-handshake",
-                 "criacao": "sparkles", "argumentou": "swords", "wiki": "book-marked"}
+                 "criacao": "sparkles", "argumentou": "swords", "wiki": "book-marked", "releu": "rotate-ccw",
+                 "lideranca": "crown", "deixou_lideranca": "crown"}
 
     def activity_icon(self, kind: str) -> str:
         return self.ACT_ICONS.get(kind, "circle-dot")
@@ -393,7 +425,11 @@ class PeopleMixin:
     def activity_text(self, s, r) -> str:
         k, t, d = r["kind"], r["target_uid"], r["detail"] or ""
         pubt = (s.publication(t) or {}).get("title", "") if t else ""
+        if k == "descobriu" and d.startswith("evento:"):
+            d = "por causa de um evento"
         return {"descobriu": "descobriu uma obra" + (f" ({d})" if d else ""), "concluiu": f"terminou de ler “{pubt}”",
+                "releu": f"voltou a “{pubt}” (releitura)", "lideranca": f"virou líder do fã-clube {d.split(' · ')[0]}",
+                "deixou_lideranca": f"deixou a liderança do fã-clube {d}",
                 "abandonou": f"parou de ler “{pubt}”", "comentou": f"comentou: “{d}”", "topico": f"abriu o tópico “{d}”",
                 "postou": f"respondeu no fórum: “{d}”", "peticao": f"criou a petição “{d}”",
                 "assinou": "assinou uma petição", "teoria": f"propôs a teoria “{d}”", "perguntou": f"perguntou: “{d}”",

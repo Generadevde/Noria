@@ -34,7 +34,7 @@ Os testes que usam “IA” rodam com `tests/fake_provider.py` (provedor determi
 | T18 teorias antes da revelação | aprovado (com provedor de QA) | `test_theory_before_revelation_and_capsule` |
 | T19 cápsula antes/depois | aprovado | idem |
 | T20–T21 Power Scaling / nomes iguais | parcial: Power Scaling por rodadas, com fontes e votos, aprovado (provedor de QA); personagens homônimos em universos diferentes não testados (IDs por universo existem na projeção) | `test_debate_rounds_sources_and_votes` |
-| T22 fã-clube | parcial (formação por interesse e adesão, identidade visual; sem papéis de liderança) | `test_interview_private_until_published_and_groups` |
+| T22 fã-clube | aprovado: formação por interesse, adesão e líderes pela reputação na obra (estáveis, com histórico) | `test_interview_private_until_published_and_groups`, `test_fan_club_leaders_follow_reputation` |
 | T23 entrevista | aprovado | idem |
 | T24 enquete | aprovado | `test_polls_unique_and_consistent` |
 | T25 resenha de livro incompleto | parcial: a resenha só usa o que o leitor terminou e cita trechos reais (provedor de QA); não exibe “até o capítulo X” | `test_creation_context_only_finished_publications` |
@@ -48,7 +48,7 @@ Os testes que usam “IA” rodam com `tests/fake_provider.py` (provedor determi
 | T34 1.000 perfis | aprovado (sem IA) | `medicoes/comunidade-1000.json` |
 | T35 5.000 perfis | medido (sem IA): 0,6 s por dia simulado, em thread | `medicoes/comunidade-5000.json` |
 | T36 exportação | aprovado | `test_export_has_no_community_content` |
-| T37 backup/restauração | parcial (backup consistente da comunidade; restauração manual do arquivo) | — |
+| T37 backup/restauração | aprovado: restauração pela tela, com cópia de segurança, conferência de integridade e reenvio do que foi publicado depois | `test_restore_community_keeps_safety_copy_and_redelivers` |
 | T38 despublicar/arquivar | aprovado | `test_queue_reorder_cancel_and_status` |
 | T39 1366×768 e 1280×720 | aprovado (capturas reais em `img/`) | — |
 | T40 comunidade desligada | aprovado (sem adesão, nada é projetado nem gerado; abas ocultas) | testes de publicação |
@@ -81,7 +81,7 @@ Os testes que usam “IA” rodam com `tests/fake_provider.py` (provedor determi
 | E22 revisão de teoria | aprovado | idem |
 | E13 iceberg | parcial (provedor de QA): mistério nasce de trecho publicado, nível por obscuridade, só o autor esclarece; evolução após revelação não testada | `test_fan_creations_cited_labeled_and_optional` |
 | E14 dossiê | aprovado (provedor de QA): cada seção aponta trecho existente da edição publicada | idem |
-| E17 reputação por contexto | não implementado | — |
+| E17 reputação por contexto | aprovado: contada nos registros, separada por obra e área | `test_reputation_comes_from_records_and_varies_by_context` |
 | E18 hipótese não contamina | parcial: “E se?” rotulado não canônico; a Wiki só aceita afirmações com fonte publicada | `test_wiki_claims_need_sources` |
 | E19 sessão | aprovado: entrar na sessão não marca leitura | `test_sessions_recommendations_and_private_messages` |
 | E20 releitura | parcial: sessões de releitura existem com limite de spoiler declarado; sem teste do veterano | — |
@@ -96,7 +96,7 @@ Os testes que usam “IA” rodam com `tests/fake_provider.py` (provedor determi
 | E29 desabilitar recurso | parcial (comunidade desligada não gera nada; sem chave por recurso) | — |
 | E30 interface | aprovado | `test_ui_redesign.py` (todas as áreas com e sem dados, 1366×768 e 1920×1080) e capturas em `img/` |
 | E31 desempenho | aprovado (sem IA) | `medicoes/` |
-| E32 backup | parcial | T37 |
+| E32 backup | aprovado | T37 |
 
 ## Reformulação visual e cultura do fandom (dezembro/2026)
 
@@ -128,5 +128,9 @@ Os testes que usam “IA” rodam com `tests/fake_provider.py` (provedor determi
 | Sublinhado no editor sem alterar o texto | aprovado | `test_editor_underlines_without_changing_text` |
 | Teste da IA: caminho real numa cópia, comunidade intacta, relatório | aprovado (provedor de QA) | `test_ai_eval.py` (4 testes) |
 | Janela pequena (1024×600) e escala de 125–140%: sem rolagem lateral, Publicar/Escrivaninha/selo inteiros | aprovado | `test_small_window_keeps_essentials_without_side_scroll` + varredura de todas as telas em 4 tamanhos e 7 temas, sem avisos do Qt |
+| Semana de releitura só volta ao que foi terminado; sessão e registros | aprovado | `test_rereading_week_only_revisits_finished_chapters` |
+| Retrospectiva e aniversário só com números dos registros | aprovado | `test_retrospective_and_anniversary_count_only_records` |
+| Lançamento traz descobertas marcadas com a origem | aprovado | `test_launch_brings_discoveries_with_origin` |
+| Novos eventos, reputação, líderes e restauração na interface | aprovado | `test_new_events_reputation_leaders_and_restore_in_ui` |
 | Qualidade real dos textos com o Qwen3 8B | não executado | a ferramenta está pronta; depende de rodar no notebook do autor |
 

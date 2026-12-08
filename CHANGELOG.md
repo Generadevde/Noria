@@ -5,6 +5,15 @@
 Expansão opcional sobre o NÓRIA 1.0.0. Projetos continuam abrindo na 1.0.0 (o esquema principal não mudou).
 Detalhes e o que ainda falta: [docs/vivo/](docs/vivo/README.md).
 
+### Mais eventos, fã-clubes com líderes, reputação e restauração (08/12/2026)
+- Eventos novos: **semana de releitura** (sessão de releitura; só capítulos já terminados; releituras registradas),
+  **retrospectiva** e **aniversário da obra** (tópico com números dos registros), **lançamento** de capítulo (mais
+  descobertas, cada uma marcada com a origem). O formulário mostra o efeito de cada tipo. Comunidade na versão 7
+  (aditiva, com cópia antes de atualizar).
+- **Líderes nos fã-clubes**, escolhidos pela reputação na obra, estáveis e com histórico.
+- **Reputação dos leitores** por obra e área, contada nos registros (aba “Reputação” no perfil).
+- **Restaurar a comunidade** pela tela, guardando a atual antes e reenviando o que foi publicado depois da cópia.
+
 ### O que faltava (08/12/2026)
 - **Eventos**: maratona de leitura (leitura 1,6× mais rápida para quem entra), semana de teorias, concurso de
   criações (termina com premiação) e perguntas ao autor (abre entrevista); criar e cancelar; entrada pelo perfil.

@@ -3,7 +3,9 @@
 * **Eventos** são criados pelo autor, com começo e fim no relógio da comunidade. Leitores que acompanham a obra
   decidem entrar (sociabilidade e interesse). Efeitos são concretos e registrados: maratona acelera a leitura dos
   participantes; semana de teorias e concursos agendam textos (com IA local, dentro do orçamento); sessão de
-  perguntas abre uma entrevista. Concurso termina numa premiação.
+  perguntas abre uma entrevista. Concurso termina numa premiação. Semana de releitura abre uma leitura coletiva de
+  releitura e registra quem volta aos capítulos antigos; retrospectiva e aniversário abrem um tópico com números
+  contados nos registros; lançamento e aniversário fazem mais leitores descobrirem a obra (com a origem registrada).
 * **Premiações** têm categorias com indicados tirados dos registros (capítulos, teorias, criações, comentários,
   verbetes); cada leitor vota uma vez por categoria e só entre o que conhece. Resultado não obriga nada.
 * **Rankings** são calculados dos registros por período, com histórico diário para mostrar subidas e descidas.
@@ -31,7 +33,25 @@ EVENT_KINDS: dict[str, dict[str, Any]] = {
     "perguntas": {"label": "Sessão de perguntas", "icon": "mic",
                   "effect": "Abre uma entrevista: participantes mandam perguntas; você responde quando quiser.",
                   "arch": ("teorico", "critico", "veterano", "fa_entusiasmado")},
+    "releitura": {"label": "Semana de releitura", "icon": "rotate-ccw",
+                  "effect": "Quem já terminou volta aos capítulos antigos: abre uma leitura coletiva de releitura, as "
+                            "releituras ficam registradas e, com a IA local, surgem comentários sobre pistas antigas.",
+                  "arch": ("arquivista", "veterano", "teorico", "leitor_misterio", "historiador")},
+    "retrospectiva": {"label": "Retrospectiva", "icon": "history",
+                      "effect": "Abre um tópico com o que aconteceu desde o primeiro capítulo, contado nos registros "
+                                "(mais lidos, teorias, petições, criações, prêmios); participantes relembram.",
+                      "arch": ("veterano", "arquivista", "historiador", "fa_entusiasmado", "emocional")},
+    "aniversario": {"label": "Aniversário da obra", "icon": "sparkles",
+                    "effect": "Comemora o tempo desde o primeiro capítulo: abre um tópico de comemoração e mais leitores "
+                              "ficam sabendo da obra (cada descoberta fica registrada com a origem).",
+                    "arch": ("fa_entusiasmado", "casual", "emocional", "veterano")},
+    "lancamento": {"label": "Lançamento", "icon": "megaphone",
+                   "effect": "Divulga um capítulo: mais leitores descobrem a obra durante o evento e quem participa "
+                             "lê mais depressa (descobertas e leituras do capítulo lançado ficam registradas).",
+                   "arch": ("casual", "fa_entusiasmado", "leitor_acao", "leitor_prosa", "leitor_romance")},
 }
+DISCOVERY = {"lancamento": 2.5, "aniversario": 1.6}  # multiplicador da chance de descobrir a obra
+NEEDS_WORK = {"releitura", "retrospectiva", "aniversario", "lancamento"}
 STATUSES = {"agendado": "Agendado", "ativo": "Acontecendo", "encerrado": "Encerrado", "cancelado": "Cancelado"}
 RANKINGS = {"capitulos": "Capítulos", "teorias": "Teorias", "peticoes": "Petições", "criacoes": "Criações",
             "comentarios": "Comentários", "leitores": "Leitores mais ativos", "powerscaling": "Power Scaling"}
@@ -47,9 +67,21 @@ def _followers(store: CommunityStore, work_uid: str | None) -> list[str]:
 
 # ---- eventos ----------------------------------------------------------------------------------------------
 def create_event(store: CommunityStore, work_uid: str | None, kind: str, title: str, description: str = "", *,
-                 starts_in_days: float = 0, days: float = 3, creation_kind: str | None = None) -> str:
+                 starts_in_days: float = 0, days: float = 3, creation_kind: str | None = None,
+                 publication_uid: str | None = None) -> str:
     if kind not in EVENT_KINDS:
         raise ValueError("tipo de evento desconhecido")
+    if kind in NEEDS_WORK and not work_uid:
+        raise ValueError("escolha a obra do evento")
+    if kind in ("releitura", "retrospectiva", "aniversario", "lancamento") and not store.val(
+            "SELECT 1 FROM publications WHERE work_uid = ? AND status = 'publicada'", (work_uid,)):
+        raise ValueError("esta obra ainda não tem capítulos publicados")
+    if kind == "lancamento":
+        publication_uid = publication_uid or store.val(
+            "SELECT uid FROM publications WHERE work_uid = ? AND status = 'publicada' ORDER BY ordinal DESC LIMIT 1",
+            (work_uid,))
+        if not store.val("SELECT 1 FROM publications WHERE uid = ? AND work_uid = ?", (publication_uid, work_uid)):
+            raise ValueError("escolha o capítulo lançado")
     title = title.strip() or EVENT_KINDS[kind]["label"]
     if days <= 0 or days > 60:
         raise ValueError("a duração precisa ficar entre algumas horas e 60 dias")
@@ -61,8 +93,9 @@ def create_event(store: CommunityStore, work_uid: str | None, kind: str, title: 
     uid = store.new_uid()
     start = now + max(0.0, starts_in_days) * DAY
     store.x("INSERT INTO events (uid, work_uid, kind, title, description, creation_kind, start_sim, end_sim, status, "
-            "created_sim, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'agendado', ?, ?)",
-            (uid, work_uid, kind, title, description.strip(), creation_kind, start, start + days * DAY, now, now_iso()))
+            "created_sim, created_at, publication_uid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'agendado', ?, ?, ?)",
+            (uid, work_uid, kind, title, description.strip(), creation_kind, start, start + days * DAY, now, now_iso(),
+             publication_uid if kind == "lancamento" else None))
     store.log(now, "evento", None, uid, title)
     return uid
 
@@ -90,11 +123,26 @@ def reading_boost(store: CommunityStore, sim0: float, sim1: float) -> dict[str, 
     """Fator de leitura por leitor nas maratonas ativas no intervalo (proporcional à sobreposição)."""
     out: dict[str, float] = {}
     span = max(1.0, sim1 - sim0)
-    for e in store.q("SELECT uid, start_sim, end_sim FROM events WHERE kind = 'maratona' AND status IN ('agendado', "
-                     "'ativo') AND start_sim < ? AND end_sim > ?", (sim1, sim0)):
+    for e in store.q("SELECT uid, kind, start_sim, end_sim FROM events WHERE kind IN ('maratona', 'lancamento') AND "
+                     "status IN ('agendado', 'ativo') AND start_sim < ? AND end_sim > ?", (sim1, sim0)):
         overlap = (min(sim1, e["end_sim"]) - max(sim0, e["start_sim"])) / span
+        gain = 0.6 if e["kind"] == "maratona" else 0.35
         for (u,) in store.q("SELECT reader_uid FROM event_participants WHERE event_uid = ?", (e["uid"],)):
-            out[u] = max(out.get(u, 1.0), 1.0 + 0.6 * max(0.0, min(1.0, overlap)))
+            out[u] = max(out.get(u, 1.0), 1.0 + gain * max(0.0, min(1.0, overlap)))
+    return out
+
+
+def discovery_boost(store: CommunityStore, sim0: float, sim1: float) -> dict[str, tuple[float, str]]:
+    """Lançamentos e aniversários ativos: por obra, (multiplicador da chance de descoberta, evento de origem)."""
+    out: dict[str, tuple[float, str]] = {}
+    span = max(1.0, sim1 - sim0)
+    for e in store.q("SELECT uid, kind, work_uid, start_sim, end_sim FROM events WHERE kind IN ('lancamento', "
+                     "'aniversario') AND status IN ('agendado', 'ativo') AND start_sim < ? AND end_sim > ? AND work_uid "
+                     "IS NOT NULL", (sim1, sim0)):
+        overlap = max(0.0, min(1.0, (min(sim1, e["end_sim"]) - max(sim0, e["start_sim"])) / span))
+        f = 1.0 + (DISCOVERY[e["kind"]] - 1.0) * overlap
+        if f > out.get(e["work_uid"], (1.0, ""))[0]:
+            out[e["work_uid"]] = (f, e["uid"])
     return out
 
 
@@ -114,6 +162,7 @@ def event_step(store: CommunityStore, rng: random.Random, sim0: float, sim1: flo
                 from .interviews import create_interview
                 iuid = create_interview(store, e["work_uid"], e["title"], max_questions=12)
                 store.x("UPDATE events SET interview_uid = ? WHERE uid = ?", (iuid, e["uid"]))
+            _on_start(store, e)
         # inscrições: antes e durante o evento, quem acompanha a obra pode entrar
         inside = {r[0] for r in store.q("SELECT reader_uid FROM event_participants WHERE event_uid = ?", (e["uid"],))}
         fit = set(EVENT_KINDS[e["kind"]]["arch"])
@@ -130,6 +179,8 @@ def event_step(store: CommunityStore, rng: random.Random, sim0: float, sim1: flo
                         (e["uid"], u, sim0 + rng.random() * (sim1 - sim0)))
                 res["joined"] += 1
         active_from, active_to = max(sim0, e["start_sim"]), min(sim1, e["end_sim"])
+        if e["status"] == "ativo" and active_to > active_from and e["kind"] == "releitura":
+            res["rereads"] = res.get("rereads", 0) + _rereads(store, rng, e, active_from, active_to)
         if e["status"] == "ativo" and active_to > active_from and res["jobs"] < budget:
             res["jobs"] += _event_jobs(store, rng, e, active_from, active_to, budget - res["jobs"], schedule_job)
         if e["status"] == "ativo" and e["end_sim"] <= sim1:
@@ -160,7 +211,7 @@ def _event_jobs(store, rng, e: dict, t0: float, t1: float, budget: int, schedule
     if setting(store, "ia_ativa") != "1":
         return 0
     kind = {"semana_teorias": "teoria", "concurso": f"criacao:{e['creation_kind']}",
-            "perguntas": "pergunta"}.get(e["kind"])
+            "perguntas": "pergunta", "releitura": "comentario"}.get(e["kind"])
     if not kind:
         return 0
     n = 0
@@ -174,7 +225,8 @@ def _event_jobs(store, rng, e: dict, t0: float, t1: float, budget: int, schedule
         tier = store.val("SELECT tier FROM readers WHERE uid = ?", (u,))
         if tier not in ("A", "B"):
             continue
-        last = _last_finished(store, u, e["work_uid"])
+        last = _reread_target(store, rng, u, e["work_uid"]) if kind == "comentario" else \
+            _last_finished(store, u, e["work_uid"])
         if not last or rng.random() > 0.5:
             continue
         parent = e["interview_uid"] if kind == "pergunta" else None
@@ -184,6 +236,126 @@ def _event_jobs(store, rng, e: dict, t0: float, t1: float, budget: int, schedule
                         key_suffix=f"evento:{e['uid']}"):
             n += 1
     return n
+
+
+def _reread_target(store: CommunityStore, rng: random.Random, reader_uid: str, work_uid: str | None):
+    """Um capítulo que o leitor JÁ terminou (de preferência antigo): releitura nunca abre o que ele não leu."""
+    rows = store.q("SELECT rp.publication_uid, rp.version_uid FROM reader_progress rp JOIN publications p ON p.uid = "
+                   "rp.publication_uid WHERE rp.reader_uid = ? AND rp.status = 'concluido' AND p.work_uid = ? "
+                   "ORDER BY p.ordinal", (reader_uid, work_uid))
+    if not rows:
+        return None
+    older = rows[:-1] or rows
+    return rng.choice(older)
+
+
+def _rereads(store: CommunityStore, rng: random.Random, e: dict, t0: float, t1: float) -> int:
+    """Participantes voltam a um capítulo que já leram (registrado); entram na sessão de releitura."""
+    days = (t1 - t0) / DAY
+    n = 0
+    for (u,) in store.q("SELECT reader_uid FROM event_participants WHERE event_uid = ? AND joined_sim <= ? ORDER BY "
+                        "reader_uid", (e["uid"], t1)):
+        if rng.random() >= 1 - math.exp(-days * 0.7):
+            continue
+        target = _reread_target(store, rng, u, e["work_uid"])
+        if not target:
+            continue
+        t = t0 + rng.random() * (t1 - t0)
+        store.log(t, "releu", u, target[0], f"evento:{e['uid']}")
+        if e.get("session_uid"):
+            store.x("INSERT OR IGNORE INTO session_members (session_uid, reader_uid, joined_sim) VALUES (?, ?, ?)",
+                    (e["session_uid"], u, t))
+        n += 1
+    return n
+
+
+def retrospective_facts(store: CommunityStore, work_uid: str, upto: float | None = None) -> list[str]:
+    """Fatos contados nos registros (nada inventado; sem registro, a linha não aparece)."""
+    upto = store.sim_time() if upto is None else upto
+    w = store.one("SELECT title FROM works_public WHERE uid = ?", (work_uid,))
+    pubs = store.q("SELECT uid, title, first_sim FROM publications WHERE work_uid = ? AND status = 'publicada' AND "
+                   "first_sim <= ? ORDER BY ordinal", (work_uid, upto))
+    out: list[str] = []
+    if not w or not pubs:
+        return out
+    first = min(float(p["first_sim"] or upto) for p in pubs)
+    days = max(0, int((upto - first) // DAY))
+    out.append(f"{len(pubs)} capítulo(s) publicado(s) em {days} dia(s) de comunidade.")
+    fin = store.q("SELECT p.title, COUNT(*) AS n FROM reader_progress rp JOIN publications p ON p.uid = "
+                  "rp.publication_uid WHERE p.work_uid = ? AND rp.status = 'concluido' AND rp.finished_sim <= ? GROUP "
+                  "BY p.uid ORDER BY n DESC, p.ordinal LIMIT 1", (work_uid, upto))
+    total = store.val("SELECT COUNT(*) FROM reader_progress rp JOIN publications p ON p.uid = rp.publication_uid "
+                      "WHERE p.work_uid = ? AND rp.status = 'concluido' AND rp.finished_sim <= ?", (work_uid, upto), 0)
+    readers = store.val("SELECT COUNT(DISTINCT rp.reader_uid) FROM reader_progress rp JOIN publications p ON p.uid = "
+                        "rp.publication_uid WHERE p.work_uid = ? AND rp.status = 'concluido' AND rp.finished_sim <= ?",
+                        (work_uid, upto), 0)
+    if total:
+        out.append(f"{total} leituras concluídas por {readers} leitor(es).")
+    if fin:
+        out.append(f"Capítulo mais lido: “{fin[0]['title']}” ({fin[0]['n']} leituras).")
+    nc = store.val("SELECT COUNT(*) FROM comments c JOIN publications p ON p.uid = c.publication_uid WHERE p.work_uid = ? "
+                   "AND c.status = 'visivel' AND c.sim_time <= ?", (work_uid, upto), 0)
+    if nc:
+        out.append(f"{nc} comentário(s) nos capítulos.")
+    th = store.q("SELECT t.title, (SELECT COUNT(*) FROM theory_stances s WHERE s.theory_uid = t.uid AND s.stance = "
+                 "'apoia') AS a FROM theories t WHERE t.work_uid = ? AND t.created_sim <= ? ORDER BY a DESC, "
+                 "t.created_sim LIMIT 1", (work_uid, upto))
+    nt = store.val("SELECT COUNT(*) FROM theories WHERE work_uid = ? AND created_sim <= ?", (work_uid, upto), 0)
+    if nt:
+        out.append(f"{nt} teoria(s)" + (f"; a mais apoiada: “{th[0]['title']}” ({th[0]['a']} apoios)."
+                                        if th and th[0]["a"] else "."))
+    met = store.val("SELECT COUNT(*) FROM petitions WHERE work_uid = ? AND status IN ('meta_atingida', 'atendida', "
+                    "'respondida') AND created_sim <= ?", (work_uid, upto), 0)
+    npet = store.val("SELECT COUNT(*) FROM petitions WHERE work_uid = ? AND created_sim <= ?", (work_uid, upto), 0)
+    if npet:
+        out.append(f"{npet} petição(ões)" + (f", {met} com a meta atingida (isso nunca obrigou nada)." if met else "."))
+    fw = store.q("SELECT f.title, f.kind, (SELECT COUNT(*) FROM reactions r WHERE r.target_uid = f.uid) AS l FROM "
+                 "fan_works f WHERE f.work_uid = ? AND f.status = 'visivel' AND f.sim_time <= ? ORDER BY l DESC, "
+                 "f.sim_time LIMIT 1", (work_uid, upto))
+    nfw = store.val("SELECT COUNT(*) FROM fan_works WHERE work_uid = ? AND status = 'visivel' AND sim_time <= ?",
+                    (work_uid, upto), 0)
+    if nfw:
+        out.append(f"{nfw} criação(ões) de fãs" + (f"; a mais curtida: “{fw[0]['title']}” ({fw[0]['l']} curtidas)."
+                                                   if fw and fw[0]["l"] else "."))
+    for a in store.q("SELECT uid, title FROM awards WHERE work_uid = ? AND status = 'encerrada' AND closes_sim <= ? "
+                     "ORDER BY closes_sim", (work_uid, upto)):
+        d = award(store, a["uid"])
+        wins = [n["label"] for c in (d or {}).get("categories", []) for n in c["nominees"] if n["id"] in c["winners"]]
+        if wins:
+            out.append(f"{a['title']}: venceu {', '.join(f'“{x}”' for x in wins[:3])}.")
+    ng = store.val("SELECT COUNT(*) FROM groups WHERE work_uid = ? AND created_sim <= ?", (work_uid, upto), 0)
+    if ng:
+        out.append(f"{ng} fã-clube(s) formado(s).")
+    return out
+
+
+def _on_start(store: CommunityStore, e: dict) -> None:
+    """Efeitos de abertura: sessão de releitura ou tópico com números dos registros."""
+    from . import forum
+    from .culture import create_session
+    if e["kind"] == "releitura" and not e.get("session_uid"):
+        o = store.one("SELECT MIN(ordinal), MAX(ordinal) FROM publications WHERE work_uid = ? AND status = 'publicada'",
+                      (e["work_uid"],))
+        if o and o[0] is not None:
+            sid = create_session(store, e["work_uid"], e["title"], float(o[0]), float(o[1]), rereading=True)
+            store.x("UPDATE events SET session_uid = ? WHERE uid = ?", (sid, e["uid"]))
+            e["session_uid"] = sid
+    elif e["kind"] in ("retrospectiva", "aniversario") and not e.get("thread_uid"):
+        facts = retrospective_facts(store, e["work_uid"], e["start_sim"])
+        wt = store.val("SELECT title FROM works_public WHERE uid = ?", (e["work_uid"],), "a obra")
+        if e["kind"] == "retrospectiva":
+            title = e["title"] if e["title"] != EVENT_KINDS["retrospectiva"]["label"] else f"Retrospectiva de “{wt}”"
+            intro = "O que aconteceu até aqui, contado nos registros desta comunidade simulada:"
+            outro = "Qual foi o seu momento favorito?"
+        else:
+            title = e["title"] if e["title"] != EVENT_KINDS["aniversario"]["label"] else f"Aniversário de “{wt}”"
+            intro = "Hoje a comunidade comemora a obra. Os números, contados nos registros desta comunidade simulada:"
+            outro = "Obrigado a quem acompanha desde o começo — e boas-vindas a quem está chegando."
+        body = "\n".join([intro, *[f"• {f}" for f in facts], "", outro])
+        tid = forum.create_thread(store, e["work_uid"], title, body, category="anuncios", origin_kind="evento",
+                                  origin_uid=e["uid"], sim=e["start_sim"])
+        store.x("UPDATE events SET thread_uid = ? WHERE uid = ?", (tid, e["uid"]))
+        e["thread_uid"] = tid
 
 
 def participants(store: CommunityStore, uid: str, limit: int = 200) -> list[dict]:
@@ -201,6 +373,21 @@ def event_results(store: CommunityStore, e: dict) -> dict[str, Any]:
                                     "finished_sim BETWEEN ? AND ?", (e["uid"], a, b), 0))
     out["theories"] = [dict(r) for r in store.q(f"SELECT uid, title FROM theories WHERE creator_uid IN ({parts}) AND "
                                                 "created_sim BETWEEN ? AND ?", (e["uid"], a, b))]
+    tag = f"evento:{e['uid']}"
+    if e["kind"] == "releitura":
+        out["rereads"] = int(store.val("SELECT COUNT(*) FROM activity_log WHERE kind = 'releu' AND detail = ?", (tag,), 0))
+        out["rereaders"] = int(store.val("SELECT COUNT(DISTINCT reader_uid) FROM activity_log WHERE kind = 'releu' AND "
+                                         "detail = ?", (tag,), 0))
+    if e["kind"] in DISCOVERY:
+        out["discovered"] = int(store.val("SELECT COUNT(*) FROM activity_log WHERE kind = 'descobriu' AND detail = ?",
+                                          (tag,), 0))
+    if e["kind"] == "lancamento" and e.get("publication_uid"):
+        out["launch_title"] = store.val("SELECT title FROM publications WHERE uid = ?", (e["publication_uid"],), "")
+        out["launch_finished"] = int(store.val("SELECT COUNT(*) FROM reader_progress WHERE publication_uid = ? AND "
+                                               "finished_sim BETWEEN ? AND ?", (e["publication_uid"], a, b), 0))
+    if e.get("thread_uid"):
+        out["posts"] = int(store.val("SELECT COUNT(*) FROM posts WHERE thread_uid = ? AND status = 'visivel'",
+                                     (e["thread_uid"],), 0))
     if e["creation_kind"]:
         out["entries"] = [dict(r) for r in store.q(
             f"SELECT f.*, r.handle, r.name, r.avatar FROM fan_works f LEFT JOIN readers r ON r.uid = f.reader_uid "

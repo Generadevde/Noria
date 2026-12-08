@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
@@ -339,6 +339,14 @@ CREATE TABLE IF NOT EXISTS ranking_snapshots (
 ALTER TABLE fan_works ADD COLUMN art TEXT NOT NULL DEFAULT '{}';
 """
 
+# versão 7: eventos de releitura, retrospectiva, aniversário e lançamento (ligados a capítulo, tópico e sessão)
+SCHEMA_V7 = """
+ALTER TABLE events ADD COLUMN publication_uid TEXT;
+ALTER TABLE events ADD COLUMN thread_uid TEXT;
+ALTER TABLE events ADD COLUMN session_uid TEXT;
+CREATE INDEX IF NOT EXISTS idx_activity_kind ON activity_log(kind, detail);
+"""
+
 
 class CommunityError(Exception):
     pass
@@ -389,6 +397,8 @@ class CommunityStore:
             self.conn.executescript("BEGIN IMMEDIATE;" + SCHEMA_V5 + "PRAGMA user_version = 5;COMMIT;")
         if v < 6:
             self.conn.executescript("BEGIN IMMEDIATE;" + SCHEMA_V6 + "PRAGMA user_version = 6;COMMIT;")
+        if v < 7:
+            self.conn.executescript("BEGIN IMMEDIATE;" + SCHEMA_V7 + "PRAGMA user_version = 7;COMMIT;")
 
     def close(self) -> None:
         try:

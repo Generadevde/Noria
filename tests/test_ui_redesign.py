@@ -317,3 +317,51 @@ def test_small_window_keeps_essentials_without_side_scroll(main, tmp_path):  # n
     ws.open(("community", "inicio"))
     pump(60)
     assert ws.current_view().clock_btn.text()  # com espaço, o relógio volta a mostrar a data
+
+
+def test_new_events_reputation_leaders_and_restore_in_ui(main, tmp_path):  # noqa: F811
+    from noria.community import events as evm, population as popm
+    from noria.services import community_link as cl
+    ws, _ch, _ch2 = _project(main, tmp_path)
+    ws.open_environment("community")
+    view = ws.current_view()
+    pu = _fill(view, days=5)
+    s = view.store
+    # formulário: o efeito de cada tipo aparece; lançamento pede o capítulo
+    ws.open(("community", "novo_evento"))
+    view.c_evkind.setCurrentIndex(view.c_evkind.findData("lancamento"))
+    pump(5)
+    assert view.c_launch.isVisible() and view.c_launch.count() == 2 and "descobrem" in view.c_evinfo.text()
+    view.c_subject.setText("Lançamento da porta")
+    view._compose_send()
+    assert view.page == "evento" and "Lançamento da porta" in view.page_text()
+    for kind in ("releitura", "retrospectiva", "aniversario"):
+        evm.create_event(s, pu["work_uid"], kind, evm.EVENT_KINDS[kind]["label"], days=2)
+    view.advance(24)
+    for e in evm.events(s):
+        ws.open(("community", "evento", e["uid"]))
+        txt = view.page_text()
+        if e["kind"] == "releitura":
+            assert "releituras registradas" in txt and "leitura coletiva de releitura" in txt
+        if e["kind"] in ("retrospectiva", "aniversario"):
+            assert "Abrir o tópico do evento" in txt
+        if e["kind"] == "lancamento":
+            assert "descobriram a obra por causa do evento" in txt
+    # perfil: aba de reputação explica de onde vem
+    r = s.val("SELECT reader_uid FROM comments WHERE reader_uid IS NOT NULL LIMIT 1")
+    view.filters["perfil"] = "reputacao"
+    ws.open(("community", "leitor", r))
+    assert "não é um atributo do perfil" in view.page_text()
+    # fã-clube: líderes aparecem quando o clube cresce
+    g = s.val("SELECT uid FROM groups LIMIT 1")
+    if g:
+        ws.open(("community", "grupo", g))
+        assert "Líderes" in view.page_text() and "reputação" in view.page_text()
+    # restaurar: volta à cópia e guarda a de agora
+    snap = cl.backup(s, ws.config)
+    before = s.val("SELECT COUNT(*) FROM readers", (), 0)
+    popm.create_population(s, before + 40)
+    view.restore_backup(str(snap))
+    assert view.store.val("SELECT COUNT(*) FROM readers", (), 0) == before
+    assert any(b["name"].startswith("seguranca-antes-de-restaurar") for b in cl.list_backups(ws.config))
+    assert view.page_text()
