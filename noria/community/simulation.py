@@ -284,7 +284,7 @@ def _schedule_discussion(store: CommunityStore, rng: random.Random, sim0: float,
         if generated >= 10:
             continue  # tópico já rendeu: a conversa pode terminar naturalmente
         last_author = bool(posts) and posts[-1]["author_kind"] == "autor" or (not posts and th["author_kind"] == "autor")
-        p_go = 0.9 if last_author else 0.25 * min(1.0, hours / 24 + 0.2)
+        p_go = 1.0 if last_author else 0.25 * min(1.0, hours / 24 + 0.2)
         if rng.random() >= p_go:
             continue
         cands = [u for u in forum.eligible_readers(store, th["uid"])

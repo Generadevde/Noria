@@ -45,6 +45,7 @@ def world(project, tmp_path):
     pub.reconcile(project, store)
     popm.create_population(store, 60, seed=7)
     store.set_paused(False)
+    store.x("UPDATE clock SET seed = 4242")  # testes determinísticos
     sim.set_setting(store, "ia_ativa", "1")
     sim.set_setting(store, "orcamento_por_avanco", "8")
     yield {"p": project, "store": store, "ch1": ch1, "ch2": ch2, "work": wid, "book": b}

@@ -45,6 +45,7 @@ def com(project, tmp_path):
     pub.reconcile(project, store)
     popm.create_population(store, 80, seed=3)
     store.set_paused(False)
+    store.x("UPDATE clock SET seed = 4242")  # testes determinísticos
     for _ in range(8):
         sim.advance(store, 24)
     yield store
