@@ -143,7 +143,8 @@ def download(url: str, dest: Path, size: int | None, progress: ProgressCb | None
                 done += len(chunk)
                 if progress and time.monotonic() - last > 0.25:
                     last = time.monotonic()
-                    progress(done, total, label)
+                    # tamanho informado pelo servidor nem sempre é o real: nunca mostrar "1,6 GB de 0,7 GB"
+                    progress(done, total if total >= done else 0, label)
             fh.flush()
             os.fsync(fh.fileno())
     if size and part.stat().st_size != size:
