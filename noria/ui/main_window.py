@@ -252,6 +252,7 @@ class MainWindow(QMainWindow):
         m = mb.addMenu("&Ferramentas")
         m.addAction(self._act("integrity", "Verificar integridade do projeto…", self.integrity_dialog, None,
                               "shield-check"))
+        m.addAction(self._act("editorial", "Conselho editorial privado (IA local)…", self.editorial, None, "sparkles"))
         m.addAction(self._act("reindex", "Reconstruir índice de pesquisa", self.rebuild_index, None, "refresh-cw"))
         m.addAction(self._act("open_folder", "Abrir pasta do projeto", self.open_project_folder, None, "folder-open"))
         m.addSeparator()
@@ -750,6 +751,23 @@ class MainWindow(QMainWindow):
         if ed is not None and ed.textCursor().hasSelection():
             text = ed.textCursor().selectedText().replace(" ", " ")[:80]
         panel.focus_search(text)
+
+    def editorial(self) -> None:
+        """Analisa o texto aberto (ou só a seleção). Escopo mostrado antes; nada muda sozinho."""
+        v = self.ws.current_view() if self.ws else None
+        ed = getattr(v, "editor", None)
+        if not self.ws or ed is None or self.ws.current[0] != "node":
+            info(self, "Conselho editorial", "Abra o capítulo, cena ou rascunho que quer analisar.")
+            return
+        self.ws.commit()
+        node = self.project.manuscript.get(self.ws.current[1]) or {}
+        c = ed.textCursor()
+        if c.hasSelection():
+            text, title = c.selectedText().replace("\u2029", "\n"), f"{node.get('title', '')} (seleção)"
+        else:
+            text, title = ed.toPlainText(), node.get("title", "")
+        from .dialogs.editorial import EditorialDialog
+        exec_dialog(EditorialDialog(self, title, text))
 
     def global_replace(self) -> None:
         from .dialogs.global_replace import GlobalReplaceDialog

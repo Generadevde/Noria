@@ -212,3 +212,17 @@ def test_global_replace_with_preview_and_versions(project):
     assert pub.version_blocks(project, vid)[0]["text"].startswith("Tomé viu Tomé")  # publicado não muda
     html, st = diff_html("Tomé viu o mar", "Tomás viu o mar")
     assert st == {"removidas": 1, "inseridas": 1} and "line-through" in html
+
+
+def test_editorial_council_only_keeps_real_excerpts():
+    import json
+    from noria.services import editorial as ed
+    text = "Ele andou andou pela rua escura. A chuva caía devagar sobre os telhados."
+    msgs = ed.build_messages(text, ["repeticao"])
+    assert "<<<" in msgs[1]["content"] and "repetições" in msgs[1]["content"]
+    raw = json.dumps({"observacoes": [
+        {"trecho": "andou andou pela rua", "problema": "palavra repetida", "tipo": "erro", "certeza": "alta",
+         "sugestao": "andou pela rua"},
+        {"trecho": "frase que não está no texto", "problema": "x", "tipo": "erro", "certeza": "alta"}]})
+    notes, dropped = ed.parse_notes(raw, text)
+    assert len(notes) == 1 and dropped == 1 and notes[0].kind == "erro"
