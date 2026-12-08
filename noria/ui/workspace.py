@@ -303,6 +303,7 @@ class Workspace(QWidget):
         self.bottom.set_zoom(self.zoom())
         self.refresh_goal()
         QTimer.singleShot(300, self, self.sync_community)  # entrega o que ficou pendente (ex.: queda de energia)
+        QTimer.singleShot(2500, self, self.start_community_life)  # tempo real: alcança o tempo em que ficou fechado
         if self.project.unclean_shutdown:
             QTimer.singleShot(400, self, lambda: self.bottom.show_message(
                 "O NÓRIA não foi fechado corretamente da última vez. Seus textos foram recuperados.", 12000))
@@ -340,6 +341,20 @@ class Workspace(QWidget):
     def refresh_environments(self) -> None:
         for key in ("publications", "community"):
             self.activity.set_available(key, self.feature_ready(key))
+        if self.feature_ready("community"):
+            QTimer.singleShot(0, self, self.start_community_life)
+
+    def start_community_life(self) -> None:
+        """A comunidade vive no tempo real mesmo fora da tela dela (sem nada rodar com o NÓRIA fechado)."""
+        if not self.feature_ready("community"):
+            return
+        try:
+            v = self.view("community")
+            if not v._life.isActive():
+                v.start_life()
+        except Exception:  # noqa: BLE001 — a comunidade nunca atrapalha a escrita
+            import traceback
+            traceback.print_exc()
 
     def save_layout(self) -> None:
         win = dict(self.config.get("window", {}))

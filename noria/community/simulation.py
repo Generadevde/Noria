@@ -19,7 +19,8 @@ DISCOVER_PER_DAY = {"A": 0.6, "B": 0.35, "C": 0.15, "S": 0.08}
 TEXT_CHANCE = {"A": 0.85, "B": 0.4, "C": 0.08, "S": 0.0}
 REACTIONS = {"curtir": "Curtir", "emocionado": "Emocionado", "interessante": "Interessante", "divertido": "Divertido",
              "concordo": "Concordo", "discordo": "Discordo"}
-DEFAULTS = {"ia_ativa": "0", "orcamento_por_avanco": "12", "profundidade_respostas": "2", "crescimento": "fixo"}
+DEFAULTS = {"ia_ativa": "0", "orcamento_por_avanco": "12", "profundidade_respostas": "2", "crescimento": "fixo",
+            "ritmo": "real", "gerar_sozinho": "1"}
 
 
 @dataclass
@@ -74,6 +75,34 @@ class AdvanceReport:
         return ", ".join(parts) + "."
 
 
+def merge_reports(reps: list[AdvanceReport]) -> AdvanceReport:
+    """Soma vários avanços (por exemplo, um por dia ao alcançar o tempo em que o NÓRIA ficou fechado)."""
+    out = AdvanceReport(sum(r.hours for r in reps))
+    for r in reps:
+        for f in out.__dataclass_fields__:
+            if f in ("hours", "notes"):
+                continue
+            setattr(out, f, getattr(out, f) + getattr(r, f))
+        for n in r.notes:
+            if n not in out.notes:
+                out.notes.append(n)
+    return out
+
+
+def catch_up_plan(hours: float, budget: int) -> list[tuple[float, int]]:
+    """Divide um período longo em avanços (dia a dia no primeiro mês, semana a semana depois). Só os dois últimos
+    trechos agendam textos: voltar depois de semanas não enche a fila com centenas de comentários antigos."""
+    chunks: list[float] = []
+    left = max(0.0, hours)
+    while left > 1e-6:
+        step = 24.0 if sum(chunks) < 24 * 30 else 24.0 * 7
+        step = min(step, left)
+        chunks.append(step)
+        left -= step
+    n = len(chunks)
+    return [(h, budget if i >= n - 2 else 0) for i, h in enumerate(chunks)]
+
+
 def setting(store: CommunityStore, key: str) -> str:
     return store.meta(key, DEFAULTS.get(key, ""))
 
@@ -83,8 +112,9 @@ def affinity(reader_uid: str, work_uid: str, traits: dict[str, int]) -> float:
     return max(0.0, min(1.0, 0.7 * base + 0.3 * traits.get("curiosidade", 50) / 100))
 
 
-def advance(store: CommunityStore, hours: float) -> AdvanceReport:
-    """Avança o relógio da comunidade e simula a leitura no intervalo."""
+def advance(store: CommunityStore, hours: float, job_budget: int | None = None) -> AdvanceReport:
+    """Avança o relógio da comunidade e simula a leitura no intervalo. ``job_budget`` limita os textos agendados
+    neste avanço (ex.: ao alcançar dias em que o NÓRIA ficou fechado, só os mais recentes viram texto)."""
     rep = AdvanceReport(hours)
     clock = store.clock()
     if clock["paused"]:
@@ -94,7 +124,7 @@ def advance(store: CommunityStore, hours: float) -> AdvanceReport:
     sim1 = sim0 + hours * 3600
     rng = random.Random(f"{clock['seed']}:{sim0:.0f}:{hours}")
     text_on = setting(store, "ia_ativa") == "1"
-    budget = int(setting(store, "orcamento_por_avanco") or 12)
+    budget = int(setting(store, "orcamento_por_avanco") or 12) if job_budget is None else max(0, int(job_budget))
     pubs = [dict(r) for r in store.q(
         "SELECT p.*, v.words, (SELECT COUNT(*) FROM public_blocks b WHERE b.version_uid = p.current_version) AS n "
         "FROM publications p JOIN publication_versions v ON v.uid = p.current_version WHERE p.status = 'publicada' "

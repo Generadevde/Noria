@@ -160,7 +160,7 @@ Veja [docs/vivo](docs/vivo/README.md), a [reformulação visual](docs/vivo/05-re
 ```bash
 ./scripts/executar.sh                        # roda a partir do código (cria .venv na primeira vez)
 python -m pip install -r requirements-dev.txt
-QT_QPA_PLATFORM=offscreen python -m pytest   # 120 testes: núcleo, exportação, interface e a expansão NÓRIA VIVO
+QT_QPA_PLATFORM=offscreen python -m pytest   # 126 testes: núcleo, exportação, interface e a expansão NÓRIA VIVO
 ```
 
 Tecnologia: Python 3.10+, Qt 6 (PySide6), SQLite. Sem outras dependências.

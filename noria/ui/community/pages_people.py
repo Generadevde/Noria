@@ -816,13 +816,20 @@ class PeopleMixin:
                                self.toggle_pause, env=ENV), 0, Qt.AlignmentFlag.AlignRight)
         r.addLayout(btns)
         top.lay.addLayout(r)
-        rhythm = s.meta("ritmo", "manual")
-        seg = Segmented([("manual", "Processamento manual"), ("natural", "Ritmo natural (1 h/min)"),
-                         ("acelerado", "Ritmo acelerado (6 h/min)")], rhythm)
-        seg.changed.connect(lambda k: (s.set_meta("ritmo", k), self._update_rhythm(), self.refresh(keep_scroll=True)))
+        rhythm = sim.setting(s, "ritmo")
+        seg = Segmented([("real", "Tempo real"), ("manual", "Só quando eu avançar"),
+                         ("natural", "Rápido (1 h/min)"), ("acelerado", "Muito rápido (6 h/min)")], rhythm)
+        seg.changed.connect(lambda k: (s.set_meta("ritmo", k), self._stamp_now(s), self._update_rhythm(),
+                                       self.refresh(keep_scroll=True)))
         top.lay.addWidget(seg)
-        top.lay.addWidget(label("O ritmo só corre com a comunidade aberta na tela e não pausada. Fora dela, nada "
-                                "acontece sozinho.", "hint", wrap=True))
+        top.lay.addWidget(label({
+            "real": "Tempo real: a comunidade anda junto com o relógio de verdade, em qualquer tela do NÓRIA. Com o "
+                    "programa fechado nada roda escondido no computador: ao abrir, ela alcança o tempo que passou "
+                    "(dias fora viram dias de leitura e conversa). Pausar congela tudo; o tempo pausado não conta.",
+            "manual": "O tempo só anda quando você clica em Avançar.",
+            "natural": "Rápido: 1 hora da comunidade por minuto, só com a comunidade aberta na tela.",
+            "acelerado": "Muito rápido: 6 horas da comunidade por minuto, só com a comunidade aberta na tela."}.get(
+                rhythm, ""), "hint", wrap=True))
         self.pg.add(top)
         total = s.val("SELECT COUNT(*) FROM readers", (), 0)
         active7 = s.val("SELECT COUNT(DISTINCT reader_uid) FROM activity_log WHERE reader_uid IS NOT NULL AND sim_time "

@@ -62,10 +62,17 @@ class AdvanceWorker(QThread):
     """Avança o relógio da comunidade fora da thread da interface (populações grandes levam alguns segundos)."""
     done = Signal(object)
 
-    def __init__(self, path: Path, hours: float, parent=None) -> None:
+    def __init__(self, path: Path, hours: float, parent=None, chunks: list[tuple[float, int | None]] | None = None,
+                 on_chunk=None) -> None:
         super().__init__(parent)
         self.path = Path(path)
         self.hours = hours
+        self.chunks = chunks or [(hours, None)]
+        self.on_chunk = on_chunk  # chamado na thread de trabalho depois de cada trecho (ex.: anotar o relógio real)
+        self._stop = False
+
+    def stop(self) -> None:
+        self._stop = True
 
     def run(self) -> None:
         from ..community import simulation as sim
@@ -73,8 +80,14 @@ class AdvanceWorker(QThread):
         store = None
         try:
             store = CommunityStore(self.path)
-            rep = sim.advance(store, self.hours)
-            self.done.emit(rep)
+            reps = []
+            for hours, budget in self.chunks:
+                if self._stop and reps:
+                    break
+                reps.append(sim.advance(store, hours, budget))
+                if self.on_chunk is not None:
+                    self.on_chunk(store, hours)
+            self.done.emit(reps[0] if len(reps) == 1 else sim.merge_reports(reps))
         except Exception as exc:  # noqa: BLE001
             traceback.print_exc()
             self.done.emit(exc)

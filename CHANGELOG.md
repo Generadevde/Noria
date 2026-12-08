@@ -5,6 +5,15 @@
 Expansão opcional sobre o NÓRIA 1.0.0. Projetos continuam abrindo na 1.0.0 (o esquema principal não mudou).
 Detalhes e o que ainda falta: [docs/vivo/](docs/vivo/README.md).
 
+### Tempo real e textos sozinhos (08/12/2026, a pedido do autor)
+- A comunidade vive em **tempo real** por padrão: anda com o relógio de verdade em qualquer tela do NÓRIA e, ao abrir
+  o programa, alcança o tempo em que ele ficou fechado (dia a dia no primeiro mês, semana a semana depois; nada roda
+  escondido com o programa fechado). Pausar congela tudo e o tempo pausado não conta. Os ritmos antigos continuam em
+  Simulação (“Só quando eu avançar”, rápido, muito rápido).
+- Com a IA local ligada, os leitores **escrevem sozinhos**, sem aprovação, um texto por vez em segundo plano; se a IA
+  falhar, tenta de novo depois de uma hora, sem encher a tela de avisos. Desligável em Configurações da comunidade.
+- Download da IA: a barra nunca mostra mais baixado do que o total.
+
 ### Mais eventos, fã-clubes com líderes, reputação e restauração (08/12/2026)
 - Eventos novos: **semana de releitura** (sessão de releitura; só capítulos já terminados; releituras registradas),
   **retrospectiva** e **aniversário da obra** (tópico com números dos registros), **lançamento** de capítulo (mais

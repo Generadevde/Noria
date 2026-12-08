@@ -42,7 +42,7 @@ Os testes que usam “IA” rodam com `tests/fake_provider.py` (provedor determi
 | T27 conselho editorial | aprovado (estrutural: nada vai para a comunidade; trechos conferidos) | `test_editorial_council_only_keeps_real_excerpts` |
 | T28–T29 comunidade compartilhada/isolada | parcial (adesão por projeto; isolamento por universo não implementado) | — |
 | T30 avançar e pausar | aprovado | `test_reading_is_consistent_and_paused_means_paused` |
-| T31 autor ausente | aprovado (não há perda de leitores por tempo; relógio não anda sozinho) | idem |
+| T31 autor ausente | aprovado: tempo real alcança os dias fora ao abrir; nenhuma perda de leitores por ausência; pausa não conta | `test_real_time_catches_up_what_passed_while_closed`, `test_paused_time_does_not_count` |
 | T32 provedor ausente/erro | aprovado | `test_failures_keep_queue_and_are_idempotent`, `test_provider_only_loopback` |
 | T33 fila interrompida | aprovado | `test_failures_keep_queue_and_are_idempotent` |
 | T34 1.000 perfis | aprovado (sem IA) | `medicoes/comunidade-1000.json` |
@@ -132,5 +132,7 @@ Os testes que usam “IA” rodam com `tests/fake_provider.py` (provedor determi
 | Retrospectiva e aniversário só com números dos registros | aprovado | `test_retrospective_and_anniversary_count_only_records` |
 | Lançamento traz descobertas marcadas com a origem | aprovado | `test_launch_brings_discoveries_with_origin` |
 | Novos eventos, reputação, líderes e restauração na interface | aprovado | `test_new_events_reputation_leaders_and_restore_in_ui` |
+| Leitores escrevem sozinhos (sem aprovar), desligável | aprovado (provedor de QA) | `test_readers_write_by_themselves_without_approval` |
+| Abrir um projeto que participa liga o tempo real, em qualquer tela | aprovado | `test_opening_a_participating_project_starts_real_time` |
 | Qualidade real dos textos com o Qwen3 8B | não executado | a ferramenta está pronta; depende de rodar no notebook do autor |
 

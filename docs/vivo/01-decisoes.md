@@ -13,7 +13,7 @@
 | D9 | IA por servidor **local** compatível com OpenAI (`llama-server` do llama.cpp, Ollama…), via `urllib`, **só loopback**, sem proxy | nenhuma dependência nova; nada sai da máquina | desligar “IA local” nas configurações |
 | D10 | Saída do modelo é proposta não confiável: o backend escolhe autor, destino e âncora; citações conferidas literalmente; recusa = nada publicado | evita citação inventada e “comentário de reserva” | — |
 | D11 | Sem modelo: leitura, reações, descobertas e assinaturas procedurais; **nenhum texto** gerado por regra | o documento proíbe fingir compreensão | — |
-| D12 | Relógio da comunidade só anda por ação do autor (“Avançar o tempo”); pausa trava avanço e geração; sem tarefas ao fechar | sem pressão nem execução escondida | — |
+| D12 | ~~Relógio só anda por ação do autor~~ → **revisto pelo autor em 08/12/2026**: tempo real por padrão (anda em qualquer tela; ao abrir, alcança o tempo em que o NÓRIA ficou fechado, dia a dia no primeiro mês e semana a semana depois; só os dois últimos trechos agendam textos). Continua sem processo escondido com o app fechado; pausa congela e o tempo pausado não conta. Textos da fila são escritos sozinhos com a IA local, sem aprovação (desligável) | sem pressão nem execução escondida | — |
 | D13 | Camadas de leitores A/B/C/S (núcleo, frequente, ocasional, silencioso) por semente; perfis nunca são apagados | identidade persistente e escala | — |
 | D14 | Petições: assinatura única por leitor **por revisão**; revisão substancial não herda apoio; meta não aceita nada | regras do anexo (03.2/03.3) | — |
 | D15 | Serviços que mexem em texto rico ficam em `noria/services/` (QtGui sem widgets); `noria/community/` não usa Qt | `core` continua sem interface; a comunidade roda em threads | — |

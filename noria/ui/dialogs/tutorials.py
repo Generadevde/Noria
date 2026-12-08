@@ -285,9 +285,9 @@ TUTORIALS += [
              lambda m: m.ws.center),
         Step("Leitura social", "Na Biblioteca, abra uma obra e um capítulo. Clique num parágrafo para ver e responder "
              "a discussão daquele trecho; “Comentários do capítulo” mostra os gerais.", lambda m: m.ws.center),
-        Step("O tempo é seu", "A comunidade só anda quando você clica em <b>Avançar</b> (ou liga um ritmo em "
-             "Simulação, que só corre com ela aberta). Pausar para tudo. Ficar sem escrever não tira leitores de "
-             "ninguém.", lambda m: m.ws.center),
+        Step("O tempo passa de verdade", "A comunidade vive em tempo real, em qualquer tela; ao abrir o NÓRIA, ela "
+             "alcança o tempo em que ele ficou fechado. <b>Avançar</b> adianta, <b>Pausar</b> congela tudo (o tempo "
+             "pausado não conta). Ficar sem escrever não tira leitores de ninguém.", lambda m: m.ws.center),
         Step("Textos com IA local", "Com a IA local (Ferramentas › IA local, um clique) ligada, <b>Gerar textos</b> "
              "escreve os comentários da fila, um por vez, sem travar o editor. Citações são conferidas com o texto "
              "publicado; o que não passa é descartado.", lambda m: m.ws.center),

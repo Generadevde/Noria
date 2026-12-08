@@ -26,6 +26,7 @@ from .pages_talk import EventsMixin, TalkMixin
 from .reading import ReadingMixin
 
 PAGE_SIZE = 30
+LIFE_TICK_MS = 5 * 60_000  # tempo real: confere o relógio a cada 5 minutos
 
 
 @dataclass
@@ -197,6 +198,13 @@ class SideNav(QWidget):
             b.setChecked(k == key)
 
 
+def _span(hours: float) -> str:
+    if hours < 24:
+        return f"{hours:.0f} h"
+    days = hours / 24
+    return f"{days:.0f} dia" + ("s" if round(days) != 1 else "")
+
+
 class CommunityView(PagesMixin, TalkMixin, EventsMixin, PeopleMixin, CultureMoreMixin, ReadingMixin, FormsMixin,
                     QWidget):
     def __init__(self, ws) -> None:
@@ -259,6 +267,11 @@ class CommunityView(PagesMixin, TalkMixin, EventsMixin, PeopleMixin, CultureMore
         self._rhythm = QTimer(self)
         self._rhythm.setInterval(60_000)
         self._rhythm.timeout.connect(self._rhythm_tick)
+        # tempo real: anda com o relógio de verdade em qualquer tela; ao abrir, alcança o tempo em que ficou fechado
+        self._life = QTimer(self)
+        self._life.setInterval(LIFE_TICK_MS)
+        self._life.timeout.connect(self._life_tick)
+        self._life_retry = 0
         self._float: QDialog | None = None
 
     # ---- cabeçalho -------------------------------------------------------------------------------
@@ -354,10 +367,14 @@ class CommunityView(PagesMixin, TalkMixin, EventsMixin, PeopleMixin, CultureMore
 
     def shutdown(self) -> None:
         self._rhythm.stop()
+        self._life.stop()
         if self.worker is not None:
             self.worker.stop()
             self.worker.wait(15000)
         if self._adv_worker is not None:
+            stop = getattr(self._adv_worker, "stop", None)
+            if stop:
+                stop()  # alcançar o tempo para entre um dia e outro; o resto fica para a próxima abertura
             self._adv_worker.wait(30000)
         if self.store is not None:
             try:
@@ -370,6 +387,8 @@ class CommunityView(PagesMixin, TalkMixin, EventsMixin, PeopleMixin, CultureMore
     def load(self, ref, **_kw) -> None:
         self.ensure_store()
         self.ws.sync_community()
+        if not self._life.isActive():
+            self.start_life()
         page = ref[1] if len(ref) > 1 else "inicio"
         arg = ref[2] if len(ref) > 2 else None
         same = (page, arg) == (self.page, self.arg)
@@ -549,7 +568,7 @@ class CommunityView(PagesMixin, TalkMixin, EventsMixin, PeopleMixin, CultureMore
         self.toast("Comunidade: avançando o tempo…", 4000)
         self._adv_worker.start()
 
-    def _advanced(self, rep) -> None:
+    def _advanced(self, rep, quiet: bool = False, prefix: str = "Comunidade: ") -> None:
         w = self._adv_worker
         if w is not None:
             w.wait(5000)
@@ -557,19 +576,27 @@ class CommunityView(PagesMixin, TalkMixin, EventsMixin, PeopleMixin, CultureMore
             self._adv_worker = None
             self.bar.hide()
         if isinstance(rep, Exception):
-            self.toast(f"Não foi possível avançar ({rep}).", 10000)
+            if not quiet:
+                self.toast(f"Não foi possível avançar ({rep}).", 10000)
         else:
             self.last_report = rep
             msg = rep.summary() + (" " + " ".join(rep.notes) if rep.notes else "")
-            if not self._silent():
-                self.toast(f"Comunidade: {msg}", 9000)
+            if not quiet and not self._silent():
+                if self.isVisible():
+                    self.toast(prefix + msg, 9000)
+                else:
+                    self.ws.bottom.show_message(prefix + msg, 15000)
         if self.isVisible():
             self.refresh(keep_scroll=True)
+        else:
+            self.refresh_header()
+        self._maybe_autogen()
 
     def toggle_pause(self) -> None:
         s = self.ensure_store()
         paused = bool(s.clock()["paused"])
         s.set_paused(not paused)
+        self._stamp_now(s)  # o tempo em pausa não conta; ao retomar, começa a contar de novo a partir de agora
         if not paused and self.worker is not None:
             self.worker.stop()
         self._update_rhythm()
@@ -580,7 +607,7 @@ class CommunityView(PagesMixin, TalkMixin, EventsMixin, PeopleMixin, CultureMore
 
     def _update_rhythm(self) -> None:
         s = self.ensure_store()
-        r = s.meta("ritmo", "manual")
+        r = sim.setting(s, "ritmo")
         if r in ("natural", "acelerado") and not s.clock()["paused"] and self.isVisible():
             if not self._rhythm.isActive():
                 self._rhythm.start()
@@ -593,7 +620,7 @@ class CommunityView(PagesMixin, TalkMixin, EventsMixin, PeopleMixin, CultureMore
         if not self.isVisible() or s.clock()["paused"] or self._adv_worker is not None:
             self._rhythm.stop()
             return
-        hours = 6 if s.meta("ritmo", "manual") == "acelerado" else 1
+        hours = 6 if sim.setting(s, "ritmo") == "acelerado" else 1
         silent = self.toast_w
         self.toast_w = Toast(self)  # avanço automático não interrompe com avisos
         self.toast_w.hide()
@@ -603,29 +630,126 @@ class CommunityView(PagesMixin, TalkMixin, EventsMixin, PeopleMixin, CultureMore
             self.toast_w.deleteLater()
             self.toast_w = silent
 
+    # ---- tempo real ----------------------------------------------------------------------------
+    def start_life(self) -> None:
+        """Liga o tempo real desta comunidade (chamado ao abrir um projeto que participa, mesmo fora da tela)."""
+        if not self._life.isActive():
+            self._life.start()
+        QTimer.singleShot(0, self, lambda: self._life_tick(startup=True))
+
+    @staticmethod
+    def _stamp_now(s) -> None:
+        import time
+        s.set_meta("relogio_real_em", f"{time.time():.0f}")
+
+    def _life_tick(self, startup: bool = False) -> None:
+        import time
+        s = self.ensure_store()
+        if sim.setting(s, "ritmo") != "real" or s.clock()["paused"]:
+            self._stamp_now(s)  # pausado ou em outro ritmo: o tempo real não conta
+            return
+        if self._adv_worker is not None:
+            return  # já está avançando; o tempo que passar fica para o próximo toque (nada se perde)
+        stamp = float(s.meta("relogio_real_em", "0") or 0)
+        now = time.time()
+        if stamp <= 0 or now < stamp:  # primeira vez (ou relógio do computador voltou): começa a contar agora
+            self._stamp_now(s)
+            return
+        hours = (now - stamp) / 3600
+        if hours < 1 / 30:  # menos de 2 minutos
+            return
+        if not s.val("SELECT COUNT(*) FROM readers"):
+            self._stamp_now(s)
+            return
+        if startup:
+            self.ws.sync_community()
+        budget = int(sim.setting(s, "orcamento_por_avanco") or 12)
+        plan = sim.catch_up_plan(hours, budget) if hours > 24 else [(hours, None)]
+        self._auto_paused = False
+        state = {"t": stamp}
+
+        def on_chunk(st, h):  # roda na thread de trabalho: anota até onde o tempo real já foi alcançado
+            state["t"] += h * 3600
+            st.set_meta("relogio_real_em", f"{state['t']:.0f}")
+        from ..community_worker import AdvanceWorker
+        away = hours >= 1 and startup
+        self._adv_worker = AdvanceWorker(s.path, hours, self, chunks=plan, on_chunk=on_chunk)
+        self._adv_worker.done.connect(lambda rep: self._advanced(
+            rep, quiet=not away, prefix=f"Comunidade (enquanto o NÓRIA esteve fechado, {_span(hours)}): "))
+        self._adv_worker.start()
+
+    def refresh_header(self) -> None:
+        """Atualiza só o cabeçalho (relógio, fila) quando a comunidade não está na tela."""
+        try:
+            s = self.ensure_store()
+            c = s.clock()
+            self._top_texts = getattr(self, "_top_texts", {}) or {}
+            self._top_texts["clock"] = f"{when(c['sim_time'])} · {'pausada' if c['paused'] else 'ativa'}"
+            n_jobs = len(gen.pending(s))
+            busy = self.worker is not None
+            self._top_texts["gen"] = "Parar" if busy else f"Gerar textos ({n_jobs})"
+            self._top_texts["gen_short"] = "" if busy else str(n_jobs)
+            self._top_texts.setdefault("pause", "Retomar" if c["paused"] else "Pausar")
+            self.gen_btn.setVisible(busy or n_jobs > 0)
+            self._compact_top()
+        except Exception:  # noqa: BLE001 — cabeçalho nunca derruba nada
+            pass
+
     def toggle_generation(self) -> None:
         if self.worker is not None:
             self.worker.stop()
             self.gen_btn.setEnabled(False)
+            self._auto_paused = True  # parou à mão: a geração automática espera o próximo avanço do tempo
             return
         s = self.ensure_store()
         if sim.setting(s, "ia_ativa") != "1":
             info(self, "IA local desligada", "Ative a IA local em Configurações. Sem ela, os leitores leem, reagem e "
                                              "assinam petições por regras, mas não escrevem textos.")
             return
-        from ..community_worker import GenerationWorker
         from ...services import local_ai
         managed = bool(self.ws.config.get("ia_local_gerenciada")) and local_ai.ready()
         if not managed and not self.ws.config.get("ia_local_gerenciada") and not s.meta("ia_url"):
             info(self, "IA local", "Ainda não há IA local. Use Configurações › “Baixar e ligar a IA local”.")
             return
+        self._start_generation(managed)
+
+    def _ai_available(self, s) -> tuple[bool, bool]:
+        """(dá para gerar, IA gerenciada pelo NÓRIA)."""
+        from ...services import local_ai
+        managed = bool(self.ws.config.get("ia_local_gerenciada")) and local_ai.ready()
+        return managed or bool(s.meta("ia_url")) and not self.ws.config.get("ia_local_gerenciada"), managed
+
+    def _maybe_autogen(self) -> None:
+        """Os leitores escrevem sozinhos: sem aprovação, um texto de cada vez, em segundo plano (IA local)."""
+        s = self.ensure_store()
+        if self.worker is not None or self._adv_worker is not None or s.clock()["paused"]:
+            return
+        if sim.setting(s, "gerar_sozinho") != "1" or sim.setting(s, "ia_ativa") != "1":
+            return
+        if getattr(self, "_auto_paused", False):
+            return
+        import time
+        if time.monotonic() < getattr(self, "_auto_retry_at", 0.0):
+            return  # a IA falhou há pouco (desligada, sem memória…): tenta de novo mais tarde, sem insistir
+        ok, managed = self._ai_available(s)
+        if not ok or not gen.pending(s):
+            return
+        self._start_generation(managed, auto=True)
+
+    def _start_generation(self, managed: bool, auto: bool = False) -> None:
+        from ..community_worker import GenerationWorker
+        s = self.ensure_store()
+        self._auto_gen = auto
         self.worker = GenerationWorker(s.path, int(sim.setting(s, "orcamento_por_avanco") or 12), self, managed)
         self.worker.progress.connect(self._gen_progress)
         self.worker.done.connect(self._gen_done)
         self.bar.setRange(0, 0)
         self.bar.show()
         self.worker.start()
-        self.refresh(keep_scroll=True)
+        if self.isVisible():
+            self.refresh(keep_scroll=True)
+        else:
+            self.refresh_header()
 
     def _gen_progress(self, i: int, n: int, msg: str) -> None:
         self.bar.setRange(0, max(1, n))
@@ -650,10 +774,27 @@ class CommunityView(PagesMixin, TalkMixin, EventsMixin, PeopleMixin, CultureMore
         if res.get("error"):
             text += f". Problema: {res['error']}"
         self.session_notes.append(("processamento", text))
-        if self.ensure_store().meta("notif_processamento", "1") == "1" and not self._silent():
-            self.toast("Comunidade: " + text, 12000)
+        auto = getattr(self, "_auto_gen", False)
+        import time
+        first_error = bool(auto and res.get("error") and not getattr(self, "_auto_error_shown", False))
+        if auto and res.get("error"):
+            self._auto_retry_at = time.monotonic() + 3600  # sem insistir: tenta de novo daqui a uma hora
+            self._auto_error_shown = True
+        elif res.get("done"):
+            self._auto_error_shown = False
+        if self.ensure_store().meta("notif_processamento", "1") == "1" and not self._silent() and \
+                (not auto or res.get("done") or first_error):
+            if self.isVisible():
+                self.toast("Comunidade: " + text, 12000)
+            else:
+                self.ws.bottom.show_message("Comunidade: " + text, 15000)
         if self.isVisible():
             self.refresh(keep_scroll=True)
+        else:
+            self.refresh_header()
+        # sobrou fila que já venceu? continua sozinho (mas não insiste se deu erro: tenta no próximo avanço)
+        if auto and res.get("done") and not res.get("error") and not res.get("cancelled"):
+            QTimer.singleShot(3000, self, self._maybe_autogen)
 
     # ---- ações gerais ---------------------------------------------------------------------------
     def action(self, what: str) -> None:

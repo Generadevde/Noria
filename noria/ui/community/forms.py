@@ -28,8 +28,8 @@ HINTS = {"comunicado": "Anuncie obras, capítulos e novidades. Aparece em Notíc
                         "quem leu até o limite argumenta.",
          "nova_sessao": "Quem acompanha a obra pode entrar. Entrar não marca nada como lido.",
          "novo_evento": "Leitores que acompanham a obra decidem entrar. Cada tipo tem um efeito concreto e "
-                        "registrado (veja abaixo do tipo). Textos só surgem com a IA local, dentro do orçamento. O "
-                        "relógio só anda quando você avança.",
+                        "registrado (veja abaixo do tipo). Textos só surgem com a IA local, dentro do orçamento. "
+                        "Começo e fim seguem o relógio da comunidade.",
          "responder_pergunta": "Sua resposta fica como rascunho privado até você publicar a entrevista."}
 
 
@@ -324,6 +324,9 @@ class FormsMixin:
         c2.lay.addWidget(label("IA local", "h3"))
         self.cfg_ai = QCheckBox("Leitores escrevem comentários, mensagens, teorias e criações com a IA local")
         c2.lay.addWidget(self.cfg_ai)
+        self.cfg_autogen = QCheckBox("Escrever sozinho, sem precisar clicar em “Gerar textos” (um texto por vez, em "
+                                     "segundo plano)")
+        c2.lay.addWidget(self.cfg_autogen)
         airow = QHBoxLayout()
         self.cfg_ai_status = label("", "small", wrap=True)
         airow.addWidget(self.cfg_ai_status, 1)
@@ -403,6 +406,7 @@ class FormsMixin:
         self.cfg_budget.setValue(int(sim.setting(s, "orcamento_por_avanco") or 12))
         self.cfg_depth.setValue(int(sim.setting(s, "profundidade_respostas") or 2))
         self.cfg_ai.setChecked(sim.setting(s, "ia_ativa") == "1")
+        self.cfg_autogen.setChecked(sim.setting(s, "gerar_sozinho") == "1")
         from ...services import local_ai
         st = local_ai.load_state()
         self.cfg_ai_status.setText(
@@ -437,6 +441,7 @@ class FormsMixin:
             sim.set_setting(s, "orcamento_por_avanco", self.cfg_budget.value())
             sim.set_setting(s, "profundidade_respostas", self.cfg_depth.value())
             sim.set_setting(s, "ia_ativa", "1" if self.cfg_ai.isChecked() else "0")
+            sim.set_setting(s, "gerar_sozinho", "1" if self.cfg_autogen.isChecked() else "0")
             s.set_meta("ia_url", url)
             s.set_meta("ia_modelo", self.cfg_model.text().strip())
             s.set_meta("ia_contexto_chars", self.cfg_ctx.value())

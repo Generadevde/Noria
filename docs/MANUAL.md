@@ -142,8 +142,10 @@
 ## 14. Comunidade simulada (NÓRIA VIVO, opcional)
 
 - Ative por projeto em **Publicações › Participar da comunidade…**. Todos os leitores são fictícios e locais.
-- **Comunidade** (Ctrl+9) › Configurações: cadastre a população (50, 300, 1.000…). **Avançar o tempo** faz os
-  leitores descobrirem, lerem e reagirem. **Pausar** congela tudo. O tempo não anda sozinho.
+- **Comunidade** (Ctrl+9) › Configurações: cadastre a população (50, 300, 1.000…). Por padrão a comunidade vive em
+  **tempo real**: anda com o relógio de verdade em qualquer tela do NÓRIA e, ao abrir o programa, alcança o tempo em
+  que ele ficou fechado (nada roda escondido com o NÓRIA fechado). **Avançar** adianta o tempo à mão; **Pausar**
+  congela tudo, e o tempo pausado não conta. Em Simulação dá para trocar por “Só quando eu avançar”.
 - **Obras e leitura**: números calculados dos registros; abra uma publicação para ver os comentários por parágrafo
   (💬) e comentar como autor (geral ou num trecho).
 - **Fórum**: abra tópicos com limite de spoiler; leitores que leram até ali podem responder.
@@ -197,8 +199,10 @@
   botão de tela cheia esconde tudo (Esc volta).
 - **Seu perfil**: “Meu perfil › Editar perfil” muda nome, usuário, biografia e avatar. Suas opiniões aparecem como
   opinião; confirmações de teorias e respostas oficiais aparecem como declaração autoral.
-- **Simulação**: avance o tempo à mão ou escolha o ritmo natural (1 hora por minuto) ou acelerado (6 horas por
-  minuto) — só corre com a comunidade aberta e não pausada.
+- **Simulação**: tempo real (padrão), só quando você avançar, rápido (1 hora por minuto) ou muito rápido (6 horas
+  por minuto). Os dois rápidos só correm com a comunidade aberta na tela.
+- **Textos sozinhos**: com a IA local ligada (Configurações da comunidade), os leitores escrevem sem você aprovar
+  nada, um texto por vez e em segundo plano. Para voltar a escolher quando gerar, desmarque “Escrever sozinho”.
 - **Notificações**: escolha o que quer receber em Configurações; o modo silencioso desliga avisos e contador.
 - **Eventos** (Participar › Eventos › Novo evento): maratona de leitura, semana de teorias, concurso de criações
   (fanart, resenha, meme…), perguntas ao autor, semana de releitura, retrospectiva, aniversário da obra ou lançamento

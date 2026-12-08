@@ -93,8 +93,9 @@ ambiente.
 - **Notificações** configuráveis (respostas, menções, tópicos, entrevistas, petições, discussões seguidas,
   teorias, fã-clubes, processamento concluído), **modo silencioso** e “marcar tudo como visto”. Nenhuma cobrança:
   sem punição por ausência e sem perda de progresso.
-- **Simulação**: relógio, avanço manual, **ritmo natural** (1 h por minuto) e **acelerado** (6 h por minuto) só com
-  a comunidade aberta e não pausada, pausa, população por camada, ativos × cadastrados × textos gerados, estado da
+- **Simulação**: relógio em **tempo real** (padrão, decisão do autor em 08/12/2026: anda em qualquer tela e alcança
+  o tempo em que o NÓRIA ficou fechado), avanço manual, ritmos rápidos (1 h e 6 h por minuto, com a comunidade na
+  tela), pausa, população por camada, ativos × cadastrados × textos gerados, estado da
   IA, fila, consumo (banco, modelo e memória do servidor da IA quando ligado) e histórico de avanços.
 - **Painel do autor**: petições sem resposta, perguntas de entrevista, respostas recentes a você, verbetes para
   revisar, teorias mais discutidas e mistérios em aberto.
@@ -114,7 +115,7 @@ ambiente.
 | Temas consistentes? | Um gerador de folha de estilos para todos; contraste testado em todos os temas. |
 | Legível em telas menores? | Testes e capturas em 1366×768; a barra geral se recolhe; colunas laterais só em telas largas; nomes que quebram linha em colunas estreitas. |
 | Dados anteriores preservados? | Nenhuma migração no projeto; comunidade só ganhou tabelas novas (versões 5 e 6, aditivas, com cópia de segurança antes de atualizar). |
-| Testes anteriores passam? | Sim: **120 testes** passando (os de interface foram atualizados para a nova tela, mantendo o que verificam). |
+| Testes anteriores passam? | Sim: **126 testes** passando (os de interface foram atualizados para a nova tela, mantendo o que verificam). |
 | Projetos vazios e grandes? | Todas as áreas abrem sem leitores (`test_community_empty_states`) e com dados; medição com 5.000 perfis: 0,58 s por dia simulado, fora da tela. |
 | A geração congela o editor? | Não: geração e avanço de populações grandes rodam em threads próprias. |
 | Leitores acessam informação privada? | Não: a comunidade só recebe blocos publicados; criações e verbetes usam só o que cada leitor terminou de ler (testes de privacidade). |
