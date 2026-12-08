@@ -94,10 +94,11 @@ TUTORIALS: list[Tutorial] = [
         Step("Bem-vindo ao NÓRIA",
              "Este tour rápido mostra onde fica cada coisa. Use <b>Próximo</b> (ou a seta →) para avançar e "
              "<b>Esc</b> para sair a qualquer momento. Todos os tutoriais ficam em <b>Ajuda › Tutoriais</b> (F1)."),
-        Step("Barra de atividades",
-             "Aqui você troca de ambiente: <b>Escrivaninha</b> (a pena), o <b>Universo</b> (enciclopédia, cronologia, "
-             "notas e galeria), <b>Publicações</b>, a <b>Comunidade</b> (quando ativada), o <b>Painel do autor</b> e a "
-             "<b>Pesquisa</b>. Embaixo ficam a <b>Lixeira</b>, o tema claro/escuro e as configurações do projeto.",
+        Step("Barra geral",
+             "Aqui você troca de área: <b>Escrivaninha</b>, <b>Manuscritos</b>, <b>Enciclopédia</b>, <b>Cronologia</b>, "
+             "<b>Notas</b>, <b>Galeria</b>, <b>Publicações</b>, <b>Comunidade</b> (quando ativada) e <b>Pesquisa</b>. "
+             "Em <b>Configurações</b>, no rodapé, ficam a aparência e os temas, as preferências, o painel do projeto, "
+             "os backups e a lixeira. <b>Recolher</b> deixa só os ícones.",
              lambda m: m.ws.activity),
         Step("Painel de navegação",
              "Mostra a lista da área escolhida: livros e capítulos, fichas, notas… Clique para abrir. "
@@ -217,7 +218,7 @@ TUTORIALS: list[Tutorial] = [
              "Backups e restauração</b> você restaura qualquer um. Em <b>Ferramentas › Preferências</b> dá para "
              "mandar cópias completas para um pendrive ou pasta na nuvem.", lambda m: m.menuBar()),
         Step("Lixeira", "Nada é apagado de verdade sem você pedir: itens excluídos vão para a lixeira e podem ser "
-             "restaurados.", lambda m: m.ws.activity.buttons.get("trash")),
+             "restaurados. Ela fica em <b>Configurações</b>, no rodapé da barra.", lambda m: m.ws.activity.buttons.get("trash")),
         Step("Se o computador desligar", "Se o programa fechar de repente, na próxima abertura o NÓRIA verifica o "
              "projeto, faz um backup de segurança e avisa. Em <b>Ferramentas › Verificar integridade</b> você "
              "confere tudo quando quiser.", lambda m: m.ws.bottom),
@@ -266,9 +267,9 @@ TUTORIALS += [
                  Step("Ler como livro", "<b>F5</b> abre o modo leitura do texto ou do livro inteiro, com sumário e a "
                       "posição guardada. F5 de novo volta a escrever.", lambda m: m.ws.center),
              ]),
-    Tutorial("publicar", "Publicar em dois passos", "file-up", "Edições locais e congeladas, fila e erratas.", [
-        Step("Preparar", "No topo do capítulo, <b>Publicar…</b> mostra exatamente o que entra (texto do capítulo, "
-             "cenas e separadores) e uma prévia. Nada sai do computador.", lambda m: m.ws.center, _open_doc),
+    Tutorial("publicar", "Publicar", "file-up", "Edições locais e congeladas, fila e erratas.", [
+        Step("Publicar", "No topo do capítulo, <b>Publicar</b> abre a prévia em página de livro com título, obra, tipo "
+             "e número já preenchidos. Confira e confirme. Nada sai do computador.", lambda m: m.ws.center, _open_doc),
         Step("Publicações", "Aqui ficam as obras, a fila (o que foi preparado e ainda não saiu), as edições e as "
              "erratas. Uma edição publicada fica congelada: mexer no rascunho não muda o que foi lido.",
              lambda m: m.ws.center, _open_pubs),
@@ -276,11 +277,18 @@ TUTORIALS += [
              "publicadas chegam até ela — nunca rascunhos, notas ou fichas.", lambda m: m.ws.center),
     ]),
     Tutorial("comunidade", "Comunidade simulada", "users", "Leitores fictícios, leitura social, fórum e petições.", [
-        Step("Simulada e local", "Todos os perfis são fictícios e tudo roda neste computador. O rótulo "
-             "<b>Comunidade simulada · Offline</b> fica sempre visível.", lambda m: m.ws.center, _open_comm),
-        Step("O tempo é seu", "A comunidade só anda quando você clica em <b>Avançar o tempo</b>. Pausar para tudo. "
-             "Ficar sem escrever não tira leitores de ninguém.", lambda m: m.ws.center),
-        Step("Textos com IA local", "Com um servidor local (llama.cpp) ligado em Configurações, <b>Gerar textos</b> "
+        Step("Simulada e local", "Todos os perfis são fictícios e tudo roda neste computador. O selo "
+             "<b>Simulada · offline</b> fica sempre no cabeçalho, ao lado do botão <b>← Escrivaninha</b>, que volta "
+             "para a escrita.", lambda m: m.ws.center, _open_comm),
+        Step("Navegação própria", "O menu da esquerda agrupa tudo em Descobrir, Conversar, Participar, Cultura e "
+             "Identidade. Clique no nome do grupo para recolher; clique direito numa área para favoritar.",
+             lambda m: m.ws.center),
+        Step("Leitura social", "Na Biblioteca, abra uma obra e um capítulo. Clique num parágrafo para ver e responder "
+             "a discussão daquele trecho; “Comentários do capítulo” mostra os gerais.", lambda m: m.ws.center),
+        Step("O tempo é seu", "A comunidade só anda quando você clica em <b>Avançar</b> (ou liga um ritmo em "
+             "Simulação, que só corre com ela aberta). Pausar para tudo. Ficar sem escrever não tira leitores de "
+             "ninguém.", lambda m: m.ws.center),
+        Step("Textos com IA local", "Com a IA local (Ferramentas › IA local, um clique) ligada, <b>Gerar textos</b> "
              "escreve os comentários da fila, um por vez, sem travar o editor. Citações são conferidas com o texto "
              "publicado; o que não passa é descartado.", lambda m: m.ws.center),
         Step("Petições", "Fãs que já demonstraram interesse podem pedir histórias, extras ou entrevistas. Assinar é "

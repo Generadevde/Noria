@@ -15,9 +15,10 @@ SHORTCUTS = [
                  ("Ctrl+S", "Salvar agora e guardar versão no histórico"), ("Ctrl+Shift+E", "Exportar"),
                  ("Ctrl+,", "Configurações do projeto")]),
     ("Navegação", [("Ctrl+K", "Ir para… (abre qualquer item pelo nome)"), ("Ctrl+Shift+F", "Pesquisar no projeto"),
-                   ("Alt+← / Alt+→", "Voltar / avançar"), ("Ctrl+1 … Ctrl+7", "Visão geral, Manuscrito, "
-                                                                          "Enciclopédia, Notas, Cronologia, Galeria, "
-                                                                          "Lixeira (Ctrl+1 é o Painel do autor)"),
+                   ("Alt+← / Alt+→", "Voltar / avançar"), ("Alt+Home", "Escrivaninha"),
+                   ("Ctrl+1 … Ctrl+7", "Painel do projeto, Manuscritos, Enciclopédia, Notas, Cronologia, Galeria, "
+                                       "Lixeira"),
+                   ("Ctrl+PgUp / Ctrl+PgDown", "Capítulo anterior / próximo (no editor)"),
                    ("F9 / F10", "Mostrar/ocultar painel esquerdo / direito"), ("F11", "Modo foco (sem distrações)"),
                    ("Shift+F11", "Tela cheia"), ("Esc", "Sair do modo foco / fechar a busca")]),
     ("NÓRIA VIVO", [("Ctrl+Alt+L", "Escrita livre (sem escolher livro ou capítulo)"),
