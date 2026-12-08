@@ -21,9 +21,13 @@ class _Worker(QThread):
 
     def run(self) -> None:
         from ...community.provider import LocalProvider, ProviderConfig
+        from ...services import local_ai
         try:
-            prov = LocalProvider(ProviderConfig(url=self.url, model=self.model, max_tokens=1400, temperature=0.3,
-                                                timeout_s=300))
+            url = self.url
+            if url == "gerenciada":
+                url = local_ai.start()
+            prov = LocalProvider(ProviderConfig(url=url, model=self.model, max_tokens=1400, temperature=0.3,
+                                                timeout_s=600))
             self.done.emit(ed.analyze(prov, self.text, self.tasks))
         except Exception as exc:  # noqa: BLE001
             self.done.emit(exc)
@@ -57,10 +61,16 @@ class EditorialDialog(QDialog):
         lay.addLayout(grid)
         row = QHBoxLayout()
         cfg = main.config.get("editorial_ia") or {}
+        from ...services import local_ai
+        self.managed = local_ai.ready()
         self.url = QLineEdit(cfg.get("url", DEFAULT_URL))
+        self.url.setVisible(not self.managed)
         self.model = QLineEdit(cfg.get("model", ""))
         self.model.setPlaceholderText("modelo (opcional)")
-        row.addWidget(QLabel("Servidor local:"))
+        self.model.setVisible(not self.managed)
+        row.addWidget(QLabel("IA local do NÓRIA (liga sozinha)" if self.managed else "Servidor local:"))
+        if not self.managed:
+            row.addWidget(button("Baixar a IA (um clique)…", "ghost", "download", lambda: main.local_ai()))
         row.addWidget(self.url, 2)
         row.addWidget(self.model, 1)
         self.go = button("Analisar", "primary", "sparkles", self.start)
@@ -77,7 +87,8 @@ class EditorialDialog(QDialog):
         self.main.config.set("editorial_ia", {"url": self.url.text().strip(), "model": self.model.text().strip()})
         self.go.setEnabled(False)
         self.out.setHtml("<p>Analisando com a IA local… (você pode continuar escrevendo em outra janela)</p>")
-        self.worker = _Worker(self.url.text().strip(), self.model.text().strip(), self.text, tasks)
+        url = "gerenciada" if self.managed else self.url.text().strip()
+        self.worker = _Worker(url, self.model.text().strip(), self.text, tasks)
         self.worker.done.connect(self._done)
         self.worker.start()
 

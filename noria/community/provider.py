@@ -89,13 +89,17 @@ class LocalProvider:
 
     def chat(self, messages: list[dict], seed: int | None = None) -> str:
         body = {"messages": messages, "temperature": self.cfg.temperature, "max_tokens": self.cfg.max_tokens,
-                "response_format": {"type": "json_object"}, "stream": False}
+                "response_format": {"type": "json_object"}, "stream": False,
+                # modelos com "modo pensamento" (Qwen3…): resposta direta, sem raciocínio escondido
+                "chat_template_kwargs": {"enable_thinking": False}}
         if self.cfg.model:
             body["model"] = self.cfg.model
         if seed is not None:
             body["seed"] = seed
         out = self._req("/v1/chat/completions", body, self.cfg.timeout_s)
         try:
-            return out["choices"][0]["message"]["content"]
+            text = out["choices"][0]["message"]["content"] or ""
         except (KeyError, IndexError, TypeError) as exc:
             raise ProviderError("resposta do servidor sem texto") from exc
+        import re
+        return re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()

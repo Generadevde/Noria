@@ -46,6 +46,11 @@ class MainWindow(QMainWindow):
         self.backup_timer.setInterval(60_000)
         self.backup_timer.timeout.connect(self._periodic_backup)
         self.backup_timer.start()
+        # a IA local desliga sozinha quando fica parada (devolve a memória para o resto do computador)
+        self.ai_timer = QTimer(self)
+        self.ai_timer.setInterval(60_000)
+        self.ai_timer.timeout.connect(self._ai_idle)
+        self.ai_timer.start()
         self.update_actions()
 
     # ---- geometria ----------------------------------------------------------
@@ -252,6 +257,8 @@ class MainWindow(QMainWindow):
         m = mb.addMenu("&Ferramentas")
         m.addAction(self._act("integrity", "Verificar integridade do projeto…", self.integrity_dialog, None,
                               "shield-check"))
+        m.addAction(self._act("local_ai", "IA local (baixar e ligar com um clique)…", self.local_ai, None, "cpu",
+                              False, False))
         m.addAction(self._act("editorial", "Conselho editorial privado (IA local)…", self.editorial, None, "sparkles"))
         m.addAction(self._act("reindex", "Reconstruir índice de pesquisa", self.rebuild_index, None, "refresh-cw"))
         m.addAction(self._act("open_folder", "Abrir pasta do projeto", self.open_project_folder, None, "folder-open"))
@@ -769,6 +776,20 @@ class MainWindow(QMainWindow):
         from .dialogs.editorial import EditorialDialog
         exec_dialog(EditorialDialog(self, title, text))
 
+    def local_ai(self) -> None:
+        from .dialogs.local_ai_dialog import LocalAIDialog
+        exec_dialog(LocalAIDialog(self))
+        if self.ws:
+            v = self.ws.views.get("community")
+            if v is not None and v.isVisible():
+                v.refresh()
+
+    def _ai_idle(self) -> None:
+        from ..services import local_ai
+        busy = self.ws is not None and getattr(self.ws.views.get("community"), "worker", None) is not None
+        if not busy and local_ai.stop_if_idle() and self.ws:
+            self.ws.bottom.show_message("IA local desligada por estar parada (memória liberada).", 6000)
+
     def global_replace(self) -> None:
         from .dialogs.global_replace import GlobalReplaceDialog
         exec_dialog(GlobalReplaceDialog(self, self.ws))
@@ -843,5 +864,7 @@ class MainWindow(QMainWindow):
         if not self.close_project():
             e.ignore()
             return
+        from ..services import local_ai
+        local_ai.stop()
         self.config.save()
         e.accept()

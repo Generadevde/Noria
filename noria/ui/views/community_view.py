@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import html
 from datetime import datetime
+from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel,
@@ -354,7 +355,12 @@ class CommunityView(QWidget):
                                              "assinam petições por regras, mas não escrevem textos.")
             return
         from ..community_worker import GenerationWorker
-        self.worker = GenerationWorker(s.path, int(sim.setting(s, "orcamento_por_avanco") or 12), self)
+        from ...services import local_ai
+        managed = bool(self.ws.config.get("ia_local_gerenciada")) and local_ai.ready()
+        if not managed and not self.ws.config.get("ia_local_gerenciada") and not s.meta("ia_url"):
+            info(self, "IA local", "Ainda não há IA local. Use Configurações › “Baixar e ligar a IA local”.")
+            return
+        self.worker = GenerationWorker(s.path, int(sim.setting(s, "orcamento_por_avanco") or 12), self, managed)
         self.worker.progress.connect(self._gen_progress)
         self.worker.done.connect(self._gen_done)
         self.bar.setRange(0, 0)
@@ -1112,6 +1118,14 @@ class CommunityView(QWidget):
         form.addRow("Profundidade máxima de respostas:", self.cfg_depth)
         self.cfg_ai = QCheckBox("Escrever comentários, mensagens e petições com IA local")
         form.addRow("", self.cfg_ai)
+        airow = QHBoxLayout()
+        self.cfg_ai_status = QLabel("")
+        self.cfg_ai_status.setWordWrap(True)
+        airow.addWidget(self.cfg_ai_status, 1)
+        airow.addWidget(button("Baixar e ligar a IA local (um clique)…", "primary", "download", self._open_local_ai))
+        form.addRow("IA do NÓRIA:", airow)
+        self.cfg_managed = QCheckBox("Usar a IA local instalada pelo NÓRIA (recomendado)")
+        form.addRow("", self.cfg_managed)
         self.cfg_url = QLineEdit()
         self.cfg_model = QLineEdit()
         self.cfg_model.setPlaceholderText("opcional (o servidor usa o modelo carregado)")
@@ -1121,7 +1135,7 @@ class CommunityView(QWidget):
         self.cfg_temp = QDoubleSpinBox()
         self.cfg_temp.setRange(0.0, 1.5)
         self.cfg_temp.setSingleStep(0.1)
-        form.addRow("Servidor local:", self.cfg_url)
+        form.addRow("Outro servidor local:", self.cfg_url)
         form.addRow("Modelo:", self.cfg_model)
         form.addRow("Texto da obra por pedido (caracteres):", self.cfg_ctx)
         form.addRow("Temperatura:", self.cfg_temp)
@@ -1157,6 +1171,15 @@ class CommunityView(QWidget):
         self.cfg_budget.setValue(int(sim.setting(s, "orcamento_por_avanco") or 12))
         self.cfg_depth.setValue(int(sim.setting(s, "profundidade_respostas") or 2))
         self.cfg_ai.setChecked(sim.setting(s, "ia_ativa") == "1")
+        from ...services import local_ai
+        st = local_ai.load_state()
+        self.cfg_ai_status.setText(
+            (f"Pronta: {Path(st['model']).name} ({st.get('server_kind', 'cpu')})" + (" · ligada agora" if
+                                                                                     local_ai.running() else
+                                                                                     " · liga sozinha quando precisar"))
+            if local_ai.ready() else "Não instalada. Um clique baixa o programa e o modelo (cerca de 5 GB).")
+        self.cfg_managed.setChecked(bool(self.ws.config.get("ia_local_gerenciada")) or not s.meta("ia_url"))
+        self.cfg_managed.setEnabled(local_ai.ready())
         self.cfg_url.setText(s.meta("ia_url", "http://127.0.0.1:8080"))
         self.cfg_model.setText(s.meta("ia_modelo", ""))
         self.cfg_ctx.setValue(int(s.meta("ia_contexto_chars", str(gen.CONTEXT_CHARS)) or gen.CONTEXT_CHARS))
@@ -1180,11 +1203,25 @@ class CommunityView(QWidget):
             s.set_meta("ia_modelo", self.cfg_model.text().strip())
             s.set_meta("ia_contexto_chars", self.cfg_ctx.value())
             s.set_meta("ia_temperatura", f"{self.cfg_temp.value():.2f}")
+        self.ws.config.set("ia_local_gerenciada", self.cfg_managed.isChecked())
         self.ws.bottom.show_message("Configurações da comunidade salvas.")
         self.refresh()
 
+    def _open_local_ai(self) -> None:
+        self.ws.main.local_ai()
+        from ...services import local_ai
+        if local_ai.ready():
+            s = self.ensure_store()
+            sim.set_setting(s, "ia_ativa", "1")  # o autor acabou de pedir a IA: liga a escrita dos leitores
+            self.ws.config.set("ia_local_gerenciada", True)
+        self.fill_config()
+
     def _test_ai(self) -> None:
         from ...community.provider import LocalProvider, ProviderConfig, ProviderError
+        from ...services import local_ai
+        if self.cfg_managed.isChecked() and local_ai.ready():
+            self.ws.main.local_ai()  # o diálogo da IA tem o teste completo (liga, pergunta e mede)
+            return
         try:
             prov = LocalProvider(ProviderConfig(url=self.cfg_url.text(), model=self.cfg_model.text()))
             self.cfg_test.setText(prov.test())

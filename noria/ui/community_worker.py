@@ -11,10 +11,11 @@ class GenerationWorker(QThread):
     progress = Signal(int, int, str)
     done = Signal(dict)
 
-    def __init__(self, path: Path, max_jobs: int, parent=None) -> None:
+    def __init__(self, path: Path, max_jobs: int, parent=None, managed: bool = False) -> None:
         super().__init__(parent)
         self.path = Path(path)
         self.max_jobs = max_jobs
+        self.managed = managed
         self._stop = False
 
     def stop(self) -> None:
@@ -30,9 +31,20 @@ class GenerationWorker(QThread):
             store = CommunityStore(self.path)
             gen.recover_jobs(store)
             cfg = ProviderConfig.from_meta(store.meta)
+            if self.managed:
+                from ..services import local_ai
+                if local_ai.ready():
+                    self.progress.emit(0, 0, "Ligando a IA local (carregando o modelo)…")
+                    cfg.url = local_ai.start()
+                    cfg.timeout_s = max(cfg.timeout_s, 300.0)  # CPU de notebook: um texto pode levar ~1 minuto
             provider = LocalProvider(cfg)
-            rep = gen.run_pending(store, provider, self.max_jobs, lambda: self._stop,
-                                  lambda i, n, msg: self.progress.emit(i, n, msg))
+
+            def on_progress(i: int, n: int, msg: str) -> None:
+                if self.managed:
+                    from ..services import local_ai
+                    local_ai.touch()
+                self.progress.emit(i, n, msg)
+            rep = gen.run_pending(store, provider, self.max_jobs, lambda: self._stop, on_progress)
             result.update(done=rep.done, rejected=rep.rejected, failed=rep.failed,
                           error="; ".join(rep.errors[:2]), cancelled=rep.cancelled)
         except ProviderError as exc:
