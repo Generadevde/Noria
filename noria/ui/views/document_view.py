@@ -316,7 +316,7 @@ class DocumentView(QWidget):
             infos.append({"id": c["id"], "title": c["title"], "kind": c["kind"], "synopsis": c["synopsis"],
                           "words": c["word_count"], "status": c["status"], "label_color": c["label_color"]})
         self.board.set_items(infos, "Nova cena")
-        self.mode_board.setText(f"Quadro de cenas ({len(infos)})")
+        self.mode_board.setText(f"Quadro de cenas ({len(infos)})" if infos else "Quadro de cenas")
 
     def _add_scene(self) -> None:
         if self.node_id is not None:
@@ -536,7 +536,8 @@ class DocumentView(QWidget):
             if self.stack.currentWidget() is self.board_wrap:
                 self._fill_board()
             elif self.node_kind == "chapter":
-                self.mode_board.setText(f"Quadro de cenas ({len(self.p.manuscript.children(self.node_id))})")
+                n = len(self.p.manuscript.children(self.node_id))
+                self.mode_board.setText(f"Quadro de cenas ({n})" if n else "Quadro de cenas")
         elif topic == "settings" and data.get("key") in ("editor", "separator"):
             self.apply_editor_style()
             self._style_title_row()

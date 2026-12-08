@@ -104,7 +104,7 @@ ambiente.
 | Pergunta | Resposta e evidência |
 |---|---|
 | Escrever e publicar sem vários menus? | Sim: “Publicar” no topo do editor → prévia → confirmar (`test_publish_dialog_one_step`, `test_navigation_desk_and_editor`). |
-| A comunidade parece uma plataforma social independente? | Cabeçalho, navegação e tema próprios; feed em cartões (capturas 07–21). |
+| A comunidade parece uma plataforma social independente? | Cabeçalho, navegação e tema próprios; feed em cartões (capturas 07–27). |
 | Está claro como voltar à Escrivaninha? | Botão “← Escrivaninha” sempre visível; testado. |
 | Painéis laterais recolhíveis? | Barra geral, painéis do projeto, menu da comunidade e gaveta de discussão (testados). |
 | A leitura parece um livro? | Página de papel, tipografia literária, capítulos, progresso, tela cheia (captura 10). |
@@ -113,28 +113,51 @@ ambiente.
 | Perfis com identidade visual própria? | Avatares e faixas procedurais por semente, interesses em palavras (captura 17). |
 | Temas consistentes? | Um gerador de folha de estilos para todos; contraste testado em todos os temas. |
 | Legível em telas menores? | Testes e capturas em 1366×768; a barra geral se recolhe; colunas laterais só em telas largas; nomes que quebram linha em colunas estreitas. |
-| Dados anteriores preservados? | Nenhuma migração no projeto; comunidade só ganhou tabelas novas (versão 5, aditiva, com backup do sistema). |
-| Testes anteriores passam? | Sim: **97 testes** passando (os de interface foram atualizados para a nova tela, mantendo o que verificam). |
+| Dados anteriores preservados? | Nenhuma migração no projeto; comunidade só ganhou tabelas novas (versões 5 e 6, aditivas, com cópia de segurança antes de atualizar). |
+| Testes anteriores passam? | Sim: **112 testes** passando (os de interface foram atualizados para a nova tela, mantendo o que verificam). |
 | Projetos vazios e grandes? | Todas as áreas abrem sem leitores (`test_community_empty_states`) e com dados; medição com 5.000 perfis: 0,58 s por dia simulado, fora da tela. |
 | A geração congela o editor? | Não: geração e avanço de populações grandes rodam em threads próprias. |
 | Leitores acessam informação privada? | Não: a comunidade só recebe blocos publicados; criações e verbetes usam só o que cada leitor terminou de ler (testes de privacidade). |
 
-## 4. O que não foi feito (e por quê)
+## 4. Concluído depois (08/12/2026) e o que ainda depende de você
 
-- **Eventos, premiações, fanarts e rankings** não existem ainda; por isso **não aparecem** na navegação (pedido
-  explícito: não apresentar o que não está pronto). Entram pelo registro de áreas quando forem feitos.
-- A **qualidade real dos textos da IA** (Qwen3 8B) em português não foi avaliada aqui: o ambiente de
-  desenvolvimento não pode executar o modelo baixado. As capturas com textos usam o **provedor de QA** dos testes
-  (frases determinísticas como “Minha resenha 1325246313”), só para mostrar a interface preenchida.
+Feito nesta etapa (antes listado como “não feito”):
+
+- **Eventos** (área própria em *Participar*): maratona de leitura (leitores participantes leem 1,6× mais rápido),
+  semana de teorias, concurso de criações (de um tipo escolhido, encerra com premiação automática) e perguntas ao
+  autor (abre uma entrevista). Você cria e pode cancelar; os leitores decidem entrar segundo o perfil. Capturas 23–24.
+- **Premiações** (*Cultura*): indicados tirados dos registros (capítulos mais lidos, teorias, criações, comentários,
+  leitores, personagem mais citado), mínimo de dois por categoria, um voto por leitor e categoria, e só vota quem
+  conhece o indicado. Resultado com barras e vencedor. Captura 25.
+- **Rankings** (*Descobrir*): capítulos, teorias, petições, criações, comentários, leitores mais ativos e Power
+  Scaling, em 7 dias, 30 dias ou desde o início, com setas comparando com o dia anterior. Captura 26.
+- **Fanarts** (*Cultura*): ilustração desenhada por regras (sem imagens de fora) a partir de elementos que o leitor
+  tirou de um trecho que leu — a verificação recusa elemento que não está no trecho. Rótulo “não canônica”. Captura 27.
+- **Corretor ortográfico** (F7 liga e desliga): sublinhado ondulado no editor, sugestões no botão direito, “Adicionar
+  ao dicionário” (pessoal) e “Ignorar nesta sessão”; nomes da enciclopédia, títulos e o nome do projeto contam como
+  palavras certas. Usa o Hunspell do sistema (o Linux Mint já traz), ~7 µs por palavra. O dicionário pt-BR (VERO,
+  do LibreOffice, LGPL/MPL) baixa com um clique em *Ferramentas › Ortografia e dicionários…*, numa versão fixa conferida por
+  SHA-256. Captura 28.
+- **Teste da IA com os seus capítulos** (*Ferramentas › IA local… › Testar com meus capítulos*): pede ~11 textos
+  pelo caminho real (comentários, teoria, resenha, dossiê, fanart, mistério, Wiki, debate e mensagem privada) numa
+  **cópia descartável** da comunidade, mede o tempo de cada um, registra o que a verificação recusou e por quê, e
+  grava um relatório em *Documentos › NÓRIA › Relatórios* com espaço para você dar nota. Captura 29.
+
+Continua dependendo de você:
+
+- **A qualidade real do Qwen3 8B não foi medida aqui.** O ambiente de desenvolvimento não pode executar o modelo
+  baixado; o teste acima existe para você rodar no notebook (5–20 minutos) e julgar com os seus capítulos. As
+  capturas com textos usam o **provedor de QA** dos testes (frases fixas como “Estudo 893665234”), só para mostrar a
+  interface preenchida — por isso aparecem títulos repetitivos.
 - Não há rolagem horizontal infinita nem animações pesadas, de propósito (legibilidade e desempenho).
-- Corretor ortográfico, grafo de relações, atualizador e instalador para Windows continuam no backlog
-  ([03-plano.md](03-plano.md)).
+- Grafo de relações, atualizador e instalador para Windows continuam no backlog ([03-plano.md](03-plano.md)).
 
 ## 5. Capturas
 
 Todas em `docs/vivo/img/` (1366×768; algumas também em 1920×1080), geradas por
-`python scripts/capturas.py --out pasta --size 1366x768 --qa-texts` num diretório temporário:
+`python scripts/capturas.py --out pasta --size 1366x768 --qa-texts [--dic pasta-do-pt_BR]` num diretório temporário:
 01 início · 02 Escrivaninha · 03 editor · 04 modo leitura · 05 publicar · 06 publicações · 07 feed da comunidade ·
 08 biblioteca · 09 obra · 10 leitura social · 11 gaveta do trecho · 12 fórum · 13 tópico · 14 petição · 15 debate ·
 16 leitores · 17 perfil de leitor · 18 perfil do autor · 19 notificações · 20 simulação · 21 configurações ·
-22 aparência e temas.
+22 aparência e temas · 23 eventos · 24 concurso de fanarts · 25 premiação · 26 rankings · 27 fanarts ·
+28 corretor ortográfico · 29 IA local (com o teste pelos capítulos).

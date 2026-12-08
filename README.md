@@ -134,12 +134,15 @@ A lista completa está em **Ajuda › Atalhos de teclado**.
 Na branch `noria-vivo`: Escrivaninha como porta de entrada, escrita livre, publicação local em edições congeladas
 (um botão “Publicar” no editor, prévia e confirmar) e uma comunidade de leitores **fictícios**, simulada e
 offline (opcional), com cara de rede social literária: feed, biblioteca, leitura de livro com comentários por
-trecho, fórum, perfis, teorias, petições, debates e Power Scaling, Wiki dos fãs, criações rotuladas, mensagens e
-notificações. **Dois ambientes, duas atmosferas**: temas separados para escrever, para a comunidade e para a página
+trecho, fórum, perfis, teorias, petições, debates e Power Scaling, Wiki dos fãs, criações rotuladas, fanarts
+procedurais, eventos, premiações, rankings, mensagens e notificações. **Dois ambientes, duas atmosferas**: temas separados para escrever, para a comunidade e para a página
 de leitura (*Ver › Aparência e temas…*).
 
 IA local **com um clique**: *Ferramentas › IA local (baixar e ligar com um clique)…* baixa o llama.cpp oficial e o
 Qwen3 8B (cerca de 5 GB, licença Apache 2.0), confere o arquivo e liga só quando precisa, só neste computador.
+“Testar com meus capítulos” mede a qualidade e o tempo com os seus textos, numa cópia descartável da comunidade.
+
+**Corretor ortográfico** (F7) com o Hunspell do sistema e o dicionário pt-BR do LibreOffice, baixado com um clique.
 
 ![Escrivaninha](docs/vivo/img/02-escrivaninha.png)
 ![Comunidade](docs/vivo/img/07-comunidade-inicio.png)
@@ -157,7 +160,7 @@ Veja [docs/vivo](docs/vivo/README.md), a [reformulação visual](docs/vivo/05-re
 ```bash
 ./scripts/executar.sh                        # roda a partir do código (cria .venv na primeira vez)
 python -m pip install -r requirements-dev.txt
-QT_QPA_PLATFORM=offscreen python -m pytest   # 97 testes: núcleo, exportação, interface e a expansão NÓRIA VIVO
+QT_QPA_PLATFORM=offscreen python -m pytest   # 112 testes: núcleo, exportação, interface e a expansão NÓRIA VIVO
 ```
 
 Tecnologia: Python 3.10+, Qt 6 (PySide6), SQLite. Sem outras dependências.
@@ -167,3 +170,6 @@ Tecnologia: Python 3.10+, Qt 6 (PySide6), SQLite. Sem outras dependências.
 Fontes [Literata](https://github.com/googlefonts/literata), [EB Garamond](https://github.com/octaviopardo/EBGaramond12),
 [Courier Prime](https://quoteunquoteapps.com/courierprime/) e [Inter](https://rsms.me/inter/) — SIL Open Font License.
 Ícones [Lucide](https://lucide.dev) — licença ISC. Interface feita com [Qt for Python](https://www.qt.io/qt-for-python) (LGPL).
+Ortografia: [Hunspell](https://hunspell.github.io) do sistema (LGPL/MPL) e o dicionário pt-BR
+[VERO](https://github.com/LibreOffice/dictionaries/tree/master/pt_BR) do LibreOffice (LGPLv3/MPL), baixado à parte
+pelo usuário — não vem dentro do NÓRIA.

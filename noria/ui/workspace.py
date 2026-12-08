@@ -13,7 +13,7 @@ from ..core.text import fold, format_int
 from . import icons
 from .editor.textformat import EditorStyle
 from .theme import theme
-from .widgets import confirm, info
+from .widgets import ElidedLabel, confirm, info
 
 Ref = tuple
 
@@ -170,9 +170,8 @@ class BottomBar(QWidget):
         lay.addWidget(self.save_dot)
         self.save_label = QLabel("Tudo salvo")
         lay.addWidget(self.save_label)
-        self.message = QLabel("")
-        lay.addWidget(self.message)
-        lay.addStretch(1)
+        self.message = ElidedLabel("")  # mensagens longas terminam em "…" (texto inteiro na dica)
+        lay.addWidget(self.message, 1)
         self.counts = QLabel("")
         lay.addWidget(self.counts)
         self.goal_label = QLabel("")

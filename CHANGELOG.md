@@ -5,6 +5,18 @@
 Expansão opcional sobre o NÓRIA 1.0.0. Projetos continuam abrindo na 1.0.0 (o esquema principal não mudou).
 Detalhes e o que ainda falta: [docs/vivo/](docs/vivo/README.md).
 
+### O que faltava (08/12/2026)
+- **Eventos**: maratona de leitura (leitura 1,6× mais rápida para quem entra), semana de teorias, concurso de
+  criações (termina com premiação) e perguntas ao autor (abre entrevista); criar e cancelar; entrada pelo perfil.
+- **Premiações** com indicados tirados dos registros (mínimo de dois por categoria), voto único por categoria e só de
+  quem conhece o indicado; **rankings** por período com variação diária; **fanarts** procedurais a partir de
+  elementos conferidos no trecho lido. Comunidade na versão 6 (aditiva), com cópia de segurança antes de atualizar.
+- **Corretor ortográfico** com o Hunspell do sistema: sublinhado, sugestões, dicionário pessoal, ignorar na sessão,
+  nomes do universo aceitos; dicionário pt-BR (VERO) com um clique numa versão fixa conferida por SHA-256; F7.
+- **Teste da IA com os seus capítulos**: ~11 textos pelo caminho real numa cópia descartável, com tempos, motivos de
+  recusa e relatório com campos de nota.
+- Mensagens longas na barra inferior terminam em “…” (texto inteiro na dica); “Quadro de cenas” sem “(0)”.
+
 ### Reformulação visual e de navegação (07/12/2026)
 - **Temas centralizados**: Literário, Nebulosa, Biblioteca clássica, Noturno, Luz, Sépia e Personalizado; um tema
   para a escrita, outro para a comunidade e outro para a página de leitura; fontes, escala das letras e densidade.

@@ -165,6 +165,11 @@
 - **Comparar versões**: no histórico de versões, marque “Comparar com o texto atual”.
 - **Conselho editorial privado** (Ferramentas): com um servidor de IA local, analisa só o texto aberto (ou a seleção)
   e aponta trechos exatos, dizendo se é erro ou preferência. Nada é alterado sozinho.
+- **Corretor ortográfico** (F7 liga/desliga): palavras desconhecidas ganham um sublinhado ondulado; clique com o
+  botão direito para ver sugestões, **Adicionar ao dicionário** (o seu dicionário pessoal) ou **Ignorar nesta
+  sessão**. Nomes da enciclopédia (e apelidos), títulos e o nome do projeto já contam como certos. Na primeira vez,
+  *Ferramentas › Ortografia e dicionários…* baixa o dicionário pt-BR (VERO, do LibreOffice, ~5 MB) com um clique;
+  depois tudo funciona sem internet.
 
 ## 16. Aparência, navegação e os dois ambientes
 
@@ -195,4 +200,13 @@
 - **Simulação**: avance o tempo à mão ou escolha o ritmo natural (1 hora por minuto) ou acelerado (6 horas por
   minuto) — só corre com a comunidade aberta e não pausada.
 - **Notificações**: escolha o que quer receber em Configurações; o modo silencioso desliga avisos e contador.
+- **Eventos** (Participar › Eventos › Novo evento): maratona de leitura, semana de teorias, concurso de criações
+  (fanart, resenha, meme…) ou perguntas ao autor. Os leitores entram se o evento combinar com eles; você pode
+  cancelar. Um concurso termina com uma premiação automática.
+- **Premiações** (Cultura › Premiações › Nova premiação): os indicados saem dos registros; cada leitor vota uma vez
+  por categoria e só no que conhece. **Rankings** (Descobrir) mostram os mais lidos, comentados e ativos por período.
+- **Fanarts** (Cultura): desenhos feitos por regras a partir de elementos de um trecho que o leitor leu — nunca
+  imagens de fora, sempre marcados como não canônicos.
+- **Testar a IA** (Ferramentas › IA local… › Testar com meus capítulos): numa cópia descartável, a IA escreve ~11
+  textos como leitores; o relatório mostra cada um, o tempo e o que foi recusado, para você dar nota.
 

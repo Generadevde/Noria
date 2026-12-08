@@ -109,5 +109,18 @@ Os testes que usam “IA” rodam com `tests/fake_provider.py` (provedor determi
 | Wiki só com afirmações que têm fonte | aprovado (provedor de QA) | `test_wiki_claims_need_sources` |
 | Sessões, indicações e mensagens privadas | aprovado (provedor de QA) | `test_sessions_recommendations_and_private_messages` |
 | Contexto das criações só com o que o leitor terminou | aprovado | `test_creation_context_only_finished_publications` |
-| Qualidade real dos textos com o Qwen3 8B | não executado | depende do notebook do autor |
+| Maratona acelera só quem participa | aprovado | `test_marathon_speeds_up_participants_only` |
+| Concurso termina em premiação com participações reais | aprovado (provedor de QA) | `test_contest_ends_in_award_with_real_entries` |
+| Semana de teorias e perguntas ao autor | aprovado (provedor de QA) | `test_theory_week_and_questions_session` |
+| Premiação: categorias com ≥ 2 indicados, voto único, só quem conhece | aprovado | `test_readers_award_categories_and_knowledge` |
+| Rankings por período e histórico diário | aprovado | `test_rankings_periods_and_history` |
+| Atualização para a versão 6 guarda cópia antes | aprovado | `test_schema_upgrade_makes_backup` |
+| Fanart só com elementos que estão no trecho | aprovado (provedor de QA) | `test_fanart_requires_elements_from_passage` |
+| Eventos, premiação, rankings e fanarts na interface | aprovado | `test_community_pages_with_data` |
+| Corretor: regras (hífen, siglas, nomes do projeto, pessoal, ignorar) | aprovado (dicionário mínimo de teste) | `test_checker_rules` |
+| Corretor carrega em segundo plano, sem travar | aprovado | `test_background_load_and_status` |
+| Dicionário baixado é conferido (tamanho e SHA-256) | aprovado | `test_dictionary_download_is_verified` |
+| Sublinhado no editor sem alterar o texto | aprovado | `test_editor_underlines_without_changing_text` |
+| Teste da IA: caminho real numa cópia, comunidade intacta, relatório | aprovado (provedor de QA) | `test_ai_eval.py` (4 testes) |
+| Qualidade real dos textos com o Qwen3 8B | não executado | a ferramenta está pronta; depende de rodar no notebook do autor |
 

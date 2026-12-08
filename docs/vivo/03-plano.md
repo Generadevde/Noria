@@ -8,13 +8,13 @@ Legenda: **validado** (testes automatizados passando + uso pela interface) · **
 | Etapa | Estado | O que existe | O que falta |
 |---|---|---|---|
 | 0. Auditoria | validado | diagnóstico, benchmark reproduzível, baseline, testes isolados de `HOME` | — |
-| 1. Escrivaninha | validado | escrita livre (com ou sem projeto), caixa de entrada, Continuar (cursor, seleção e rolagem entre sessões), Nova história (só título + destino), Novo capítulo pela ordem, Organizar (rascunho, capítulo, cena, dividir, juntar, levar/copiar para outro projeto com histórico), modo leitura com sumário e posição, barra curta Salvar · Organizar · Ler · Publicar, ambientes na barra lateral, **comparação de versões por palavra**, **substituição em todo o projeto com prévia** | corretor ortográfico, anotações ancoradas no modo leitura |
+| 1. Escrivaninha | validado | escrita livre (com ou sem projeto), caixa de entrada, Continuar (cursor, seleção e rolagem entre sessões), Nova história (só título + destino), Novo capítulo pela ordem, Organizar (rascunho, capítulo, cena, dividir, juntar, levar/copiar para outro projeto com histórico), modo leitura com sumário e posição, barra curta Salvar · Organizar · Ler · Publicar, ambientes na barra lateral, **comparação de versões por palavra**, **substituição em todo o projeto com prévia**, **corretor ortográfico** (Hunspell + pt-BR com um clique) | anotações ancoradas no modo leitura |
 | 2. Publicações | validado | preparar/publicar em dois passos com prévia, composição explícita (capítulo + cenas + separadores), publicar seleção, fila (reordenar, cancelar), errata e nova edição (UID de parágrafo preservado), arquivar/retirar/voltar a circular, outbox idempotente, tela Publicações, leitura de cada edição | publicação agendada (opcional), página de obra com capa, exportação da biblioteca publicada |
-| 3. Primeiros leitores | implementado sem teste com IA real | perfis persistentes por semente, leitura simulada por blocos e por edição, reações procedurais, fila de geração com orçamento, contexto restrito ao lido, validação de citações/spoiler/duplicata, comentários ancorados em parágrafos, respostas encadeadas com limite, autor comenta e recebe respostas, memória individual, provedor local, geração em thread, inspetor técnico | **avaliação humana com modelo real no notebook** (qualidade em PT-BR, latência), índice de fatos/alegações por capítulo, análise de capítulos maiores que o contexto em várias passagens |
+| 3. Primeiros leitores | implementado sem teste com IA real | perfis persistentes por semente, leitura simulada por blocos e por edição, reações procedurais, fila de geração com orçamento, contexto restrito ao lido, validação de citações/spoiler/duplicata, comentários ancorados em parágrafos, respostas encadeadas com limite, autor comenta e recebe respostas, memória individual, provedor local, geração em thread, inspetor técnico | **avaliação humana com modelo real no notebook** (a ferramenta existe: *IA local › Testar com meus capítulos*; falta rodar e dar nota), índice de fatos/alegações por capítulo, análise de capítulos maiores que o contexto em várias passagens |
 | 4. Comunidade social | implementado | feed em cartões com filtros, fórum (categorias, fixados, populares, citações, moderação, seguir), teorias, enquetes, **pesquisa comunitária**, **mensagens privadas**, notificações configuráveis, curtidas, perfil do autor | avaliação com IA real |
-| 5. Identidade do fandom | implementado sem teste com IA real | petições, cápsulas do tempo, entrevistas, fã-clubes, **debates e Power Scaling**, **Wiki pública com citações**, **resenhas, dossiês, memes, “E se?”, iceberg**, leituras coletivas, indicações | eventos, premiações, rankings, papéis em grupos |
+| 5. Identidade do fandom | implementado sem teste com IA real | petições, cápsulas do tempo, entrevistas, fã-clubes, **debates e Power Scaling**, **Wiki pública com citações**, **resenhas, dossiês, memes, “E se?”, iceberg**, leituras coletivas, indicações, **eventos, premiações, rankings, fanarts** | papéis em grupos |
 | 6. Integração 1.0 | parcial | adesão por projeto, backups da comunidade, tutoriais, benchmark até 5.000 perfis, **reformulação visual** (temas por ambiente, navegação, Escrivaninha, leitura de livro, comunidade social) | comunidades isoladas por universo, moderação por nível de linguagem |
-| 7. Expansões | parcial | conselho editorial privado; **ficção de fã opcional** (rotulada) | fanarts, mapas, relações em grafo, corretor ortográfico |
+| 7. Expansões | parcial | conselho editorial privado; **ficção de fã opcional** (rotulada); **fanarts procedurais**; **corretor ortográfico**; **teste da IA pelos capítulos** | mapas, relações em grafo |
 | 8. Distribuição | ausente | — | atualizador, instalador Windows |
 
 ## Reformulação visual
@@ -24,18 +24,19 @@ Concluída nesta etapa; detalhes, validação item a item e o que ficou de fora 
 
 ## Próximo passo recomendado
 
-1. **Testar a IA local no notebook** (Ryzen 7 7735HS, 24 GB): rodar `llama-server` com um modelo pequeno em PT-BR
-   (por exemplo Qwen 2.5/3.x de 3B–8B quantizado), ligar em Configurações › IA local, publicar 3 capítulos reais de
-   teste, avançar 3–5 dias e gerar. Avaliar: os comentários soam como leitores diferentes? Citam certo? Lembram do
-   capítulo anterior? Quanto tempo leva cada texto? Ajustar orçamento/contexto pelo que for medido.
-2. Avaliar com a IA real as criações (resenhas, dossiês, “E se?”), os debates e a Wiki: tom, citações, variedade.
-3. Eventos, premiações e rankings (ficam ocultos na navegação até existirem).
+1. **Testar a IA local no notebook**: *Ferramentas › IA local…* → “Baixar e ligar” (Qwen3 8B) → publique 2–3
+   capítulos reais, avance 3–5 dias na comunidade → “Testar com meus capítulos”. O relatório (Documentos › NÓRIA ›
+   Relatórios) mostra cada texto, o tempo, o que a verificação recusou e tem campos de nota. Avaliar: os leitores
+   soam diferentes? Citam certo? Algum spoiler? Português natural? Tempo aceitável? Ajustar orçamento/contexto.
+2. Com o relatório em mãos, ajustar os prompts dos tipos com nota baixa (o caminho de geração é o mesmo da
+   comunidade, então a melhora vale para os dois).
+3. Papéis em grupos, mapas e relações em grafo.
 
 ## Matriz do anexo de expansão comunitária
 
 | Requisito do anexo | Implementação encontrada | Evidência | Estado |
 |---|---|---|---|
-| 02 Interface agrupada (Descobrir/Conversar/Participar/Cultura/Identidade), 1366×768 | navegação própria recolhível com favoritos; a barra geral sai na comunidade | `ui/community/shell.py`, `test_ui_redesign.py`, capturas `img/07…21` | validado |
+| 02 Interface agrupada (Descobrir/Conversar/Participar/Cultura/Identidade), 1366×768 | navegação própria recolhível com favoritos; a barra geral sai na comunidade | `ui/community/shell.py`, `test_ui_redesign.py`, capturas `img/07…27` | validado |
 | 03 Petições: campos, origem, escopo, meta proporcional | `community/petitions.py` | `test_vivo_petitions.py` | validado |
 | 03.2 Ciclo de vida separado da posição do autor; revisões | estados + posições + `petition_revisions` | E06, E07, E08 | validado |
 | 03.3 Assinatura única, elegibilidade, retirada, placar real | UNIQUE + `_eligible` + `campaign_step` | E03, E04, E05 | validado |

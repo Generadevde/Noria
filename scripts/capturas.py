@@ -27,6 +27,7 @@ def main() -> int:
     ap.add_argument("--size", default="1366x768")
     ap.add_argument("--theme", default="dark")
     ap.add_argument("--qa-texts", action="store_true", help="preencher a comunidade com textos de QA (capturas)")
+    ap.add_argument("--dic", default="", help="pasta com pt_BR.aff/.dic para mostrar o corretor ortográfico")
     a = ap.parse_args()
     w_, h_ = (int(x) for x in a.size.split("x"))
     out = Path(a.out)
@@ -87,7 +88,7 @@ def main() -> int:
     shots = []
 
     def grab(name: str) -> None:
-        pump(250)
+        pump(900)  # espera a transição suave e o primeiro desenho dos cartões
         path = out / f"{name}.png"
         win.grab().save(str(path))
         shots.append(path)
@@ -136,10 +137,18 @@ def main() -> int:
         simm.set_setting(view.store, "ia_ativa", "1")
         simm.set_setting(view.store, "orcamento_por_avanco", "40")
         culture.request_page(view.store, pu["work_uid"], "Tomé")
+        from noria.community import events as evm
+        ev = evm.create_event(view.store, pu["work_uid"], "concurso", "Concurso de fanarts de dezembro",
+                              "Mostre a biblioteca como você imagina.", days=3, creation_kind="fanart")
+        evm.create_event(view.store, pu["work_uid"], "maratona", "Maratona do fim de semana", days=2,
+                         starts_in_days=1)
         prov = CultureProvider()
-        for _ in range(6):
+        aw = None
+        for i in range(6):
             view.advance(24)
             gen.run_pending(view.store, prov, 80)
+            if i == 1:
+                aw = evm.create_award(view.store, "Prêmio dos leitores", pu["work_uid"], 3)
     view.advance(24)
     view.toast_w.hide()
     pages = [("07-comunidade-inicio", ("community", "inicio")), ("08-biblioteca", ("community", "obras")),
@@ -158,6 +167,14 @@ def main() -> int:
             view.open_block(blk["uid"])
             grab("11-trecho")
             view.close_drawer()
+    if a.qa_texts:
+        more = [("23-eventos", ("community", "eventos")), ("24-evento", ("community", "evento", ev)),
+                ("25-premiacao", ("community", "premiacao", aw)), ("26-rankings", ("community", "rankings")),
+                ("27-fanarts", ("community", "fanarts"))]
+        for name, ref in more:
+            win.ws.open(ref)
+            view.toast_w.hide()
+            grab(name)
     r = view.store.val("SELECT reader_uid FROM reader_progress WHERE status = 'concluido' ORDER BY reader_uid LIMIT 1")
     win.ws.open(("community", "leitor", r))
     grab("17-perfil-leitor")
@@ -168,6 +185,32 @@ def main() -> int:
     dlg.grab().save(str(out / "22-aparencia.png"))
     shots.append(out / "22-aparencia.png")
     dlg.reject()
+    if a.dic:
+        import shutil
+        from noria.services import spell as sp
+        sp.dict_dir().mkdir(parents=True, exist_ok=True)
+        for f in ("pt_BR.aff", "pt_BR.dic"):
+            shutil.copy(Path(a.dic) / f, sp.dict_dir() / f)
+        sp.reset()
+        cfg.set("ortografia", True)
+        win.ws.open(("desk",))
+        mm = win.ws.project.manuscript
+        ch4 = mm.create("chapter", book, "A porta das três luas")
+        mm.save_content(
+            ch4, "<p>As letras se moviam quando ninguem olhava. Lia sabia que o conselho mentia, mas a excessão era o "
+                 "previlégio do Tomé.</p><p>— Abra a porta — disse a voz.</p>", "x")
+        win.start_spell()
+        sp.wait(15)
+        pump(600)
+        win.ws.open(("node", ch4))
+        grab("28-ortografia")
+    from noria.ui.dialogs.local_ai_dialog import LocalAIDialog
+    dlg = LocalAIDialog(win)
+    dlg.show()
+    pump(300)
+    dlg.grab().save(str(out / "29-ia-local.png"))
+    shots.append(out / "29-ia-local.png")
+    dlg.accept()
     QApplication.processEvents()
     for extra in getattr(win.ws, "capture_targets", lambda: [])():
         win.ws.open(extra[1])

@@ -287,7 +287,7 @@ def _contest_award(store: CommunityStore, e: dict) -> str | None:
         return None
     from .culture import CREATION_TYPES
     label = CREATION_TYPES.get(e["creation_kind"], {}).get("label", "Criação")
-    uid = create_award(store, f"Resultado: {e['title']}", e["work_uid"], 2.0,
+    uid = create_award(store, e["title"], e["work_uid"], 2.0,
                        categories=[("criacao", f"{label} favorita do concurso")], event_uid=e["uid"], only=noms)
     if uid:
         store.x("UPDATE events SET award_uid = ? WHERE uid = ?", (uid, e["uid"]))

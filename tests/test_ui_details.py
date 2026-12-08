@@ -126,7 +126,7 @@ def test_recovery_after_crash(main, tmp_path):
     assert any(b.reason == "recuperacao" for b in bk.list_backups(folder))
     assert main.project.manuscript.get(ch)["plain"] == "texto antes da queda"
     pump(600)
-    assert "não foi fechado corretamente" in main.ws.bottom.message.text()
+    assert "não foi fechado corretamente" in main.ws.bottom.message.full_text()
 
 
 def test_every_menu_action_runs(main, tmp_path):
