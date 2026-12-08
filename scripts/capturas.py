@@ -66,6 +66,10 @@ def main() -> int:
     m.save_content(ch, TEXT, richtext.html_plain(TEXT))
     ch2 = m.create("chapter", book, "A voz nas páginas")
     m.save_content(ch2, "<p>As letras se moviam quando ninguém olhava.</p>", "As letras se moviam quando ninguém olhava.")
+    from noria.services import publication as pub
+    wid = pub.create_work(p, "A Biblioteca Esquecida", book)
+    vid = pub.publish_new(p, wid, pub.compose(p, ch), note="Primeiro capítulo!")
+    pub.prepare(p, wid, pub.compose(p, ch2))
     free = desk.create_free_text(p)
     m.save_content(free, "<p>Ideia: e se a biblioteca fosse viva?</p>", "Ideia: e se a biblioteca fosse viva?")
     folder = p.folder
@@ -93,6 +97,10 @@ def main() -> int:
     grab("03-editor")
     win.ws.open(("reader", book))
     grab("04-leitura")
+    win.ws.open(("publications",))
+    grab("05-publicacoes")
+    win.ws.open(("edition", vid))
+    grab("06-edicao")
     for extra in getattr(win.ws, "capture_targets", lambda: [])():
         win.ws.open(extra[1])
         grab(extra[0])

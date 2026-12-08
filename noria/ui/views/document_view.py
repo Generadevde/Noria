@@ -75,9 +75,9 @@ class DocumentView(QWidget):
                                                "para outro projeto", text="Organizar")
         self.organize_btn.clicked.connect(lambda: ws.main.organize(self.node_id))
         hl.addWidget(self.organize_btn)
-        b = IconButton("book-open", "Ler como livro (F5)", text="Ler")
-        b.clicked.connect(lambda: ws.open(("reader", self.node_id)) if self.node_id else None)
-        hl.addWidget(b)
+        self.read_btn = IconButton("book-open", "Ler como livro (F5)", text="Ler")
+        self.read_btn.clicked.connect(lambda: ws.open(("reader", self.node_id)) if self.node_id else None)
+        hl.addWidget(self.read_btn)
         self.publish_btn = IconButton("file-up", "Preparar publicação (nada é publicado sem confirmar)",
                                       text="Publicar…")
         self.publish_btn.clicked.connect(lambda: ws.prepare_publication(self.node_id) if self.node_id else None)
@@ -413,6 +413,12 @@ class DocumentView(QWidget):
     def resizeEvent(self, e) -> None:  # noqa: N802
         super().resizeEvent(e)
         self._place_focus_info()
+        # em telas estreitas (1366×768 com os dois painéis) as ações ficam só com ícone e dica
+        style = (Qt.ToolButtonStyle.ToolButtonIconOnly if self.width() < 900
+                 else Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        for b in (self.organize_btn, self.read_btn, self.publish_btn):
+            if b.toolButtonStyle() != style:
+                b.setToolButtonStyle(style)
 
     def _place_focus_info(self) -> None:
         if self.focus_info.isVisible():

@@ -262,6 +262,7 @@ class Workspace(QWidget):
         self._restore_layout()
         self.bottom.set_zoom(self.zoom())
         self.refresh_goal()
+        QTimer.singleShot(300, self, self.sync_community)  # entrega o que ficou pendente (ex.: queda de energia)
         if self.project.unclean_shutdown:
             QTimer.singleShot(400, self, lambda: self.bottom.show_message(
                 "O NÓRIA não foi fechado corretamente da última vez. Seus textos foram recuperados.", 12000))
@@ -286,7 +287,18 @@ class Workspace(QWidget):
 
     def feature_ready(self, key: str) -> bool:
         """Ambientes da expansão só aparecem quando existem de verdade (nada de telas vazias de enfeite)."""
+        if getattr(self, "inbox", False):
+            return False
+        if key == "publications":
+            return True
+        if key == "community":
+            from ..services import community_link as cl
+            return cl.project_enabled(self.project)
         return False
+
+    def refresh_environments(self) -> None:
+        for key in ("publications", "community"):
+            self.activity.set_available(key, self.feature_ready(key))
 
     def save_layout(self) -> None:
         win = dict(self.config.get("window", {}))
@@ -518,16 +530,65 @@ class Workspace(QWidget):
     # ---- ambientes da expansão (publicações, comunidade) -----------------------------
     def extra_kinds(self) -> dict[str, str]:
         """Tipos de referência das telas da expansão → nome da vista."""
-        return {}
+        return {"publications": "publications", "edition": "edition"}
 
     def extra_view_class(self, name: str):
-        raise KeyError(name)
+        from .views import publications_view
+        return {"publications": publications_view.PublicationsView,
+                "edition": publications_view.EditionView}[name]
 
     def open_environment(self, key: str) -> None:
-        self.bottom.show_message("Este ambiente ainda não está disponível nesta versão.")
+        if not self.feature_ready(key):
+            self.bottom.show_message("Este ambiente não está disponível para este projeto.")
+            return
+        if key == "publications":
+            self.open(("publications",))
+            self.activity.set_current("publications")
 
-    def prepare_publication(self, node_id: int | None = None) -> None:
-        self.bottom.show_message("A publicação local ainda não está disponível nesta versão.")
+    def prepare_publication(self, node_id: int | None = None, item_id: int | None = None) -> None:
+        if not self.feature_ready("publications"):
+            self.bottom.show_message("A caixa de entrada não publica: leve o texto para um projeto antes.")
+            return
+        self.commit()
+        sel = None
+        v = self.current_view()
+        if node_id is not None and getattr(v, "node_id", None) == node_id and hasattr(v, "editor"):
+            c = v.editor.textCursor()
+            if c.hasSelection() and v.editor.isVisible():
+                sel = (c.selectionStart(), c.selectionEnd())
+        from .dialogs.prepare_publication import PrepareDialog
+        from .widgets import error
+        from .widgets.common import exec_dialog
+        try:
+            d = PrepareDialog(self.main, self, node_id, sel, item_id)
+        except ValueError as exc:
+            error(self, "Não foi possível preparar", str(exc).capitalize() + ".")
+            return
+        if exec_dialog(d) != d.DialogCode.Accepted:
+            return
+        if d.result_version:
+            delivered = self.sync_community()
+            msg = "Publicado localmente."
+            if delivered:
+                msg += " A edição já está disponível para os leitores simulados."
+            self.bottom.show_message(msg, 8000)
+            self.open(("edition", d.result_version))
+        elif d.result_item:
+            self.bottom.show_message("Guardado na fila de publicação (nada foi publicado).", 8000)
+            self.open(("publications",))
+
+    def sync_community(self) -> int:
+        """Entrega pendências da outbox à comunidade. Uma falha aqui nunca atrapalha a escrita."""
+        from ..services import community_link as cl
+        try:
+            ok, _fail = cl.sync(self.project, self.config)
+            return ok
+        except Exception as exc:  # noqa: BLE001
+            import traceback
+            traceback.print_exc()
+            self.bottom.show_message(f"Comunidade indisponível agora ({exc}). A publicação ficou guardada e será "
+                                     "entregue depois.", 10000)
+            return 0
 
     # ---- eventos do projeto ----------------------------------------------------
     def _on_event(self, topic: str, data: dict) -> None:

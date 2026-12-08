@@ -112,6 +112,7 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         m.addAction(self._act("save", "Salvar agora e guardar versão", self.save_now, "Ctrl+S", "save"))
         m.addAction(self._act("organize", "Organizar texto (dar destino)…", lambda: self.organize(None), None, "move"))
+        m.addAction(self._act("prepare_pub", "Preparar publicação…", self.prepare_publication, None, "file-up"))
         m.addAction(self._act("import_text", "Importar texto (.txt, .md, .docx, .html)…", self.import_text, None,
                               "file-up"))
         m.addAction(self._act("export", "Exportar…", lambda: self.export_dialog(None), "Ctrl+Shift+E", "file-down"))
@@ -241,6 +242,10 @@ class MainWindow(QMainWindow):
                                                     ("gallery", "Galeria", "images"),
                                                     ("trash", "Lixeira", "trash-2")), start=1):
             m.addAction(self._act(f"go_{key}", text, lambda k=key: self.ws.on_activity(k), f"Ctrl+{i}", icon_name))
+        m.addAction(self._act("go_publications", "Publicações", lambda: self.ws.open_environment("publications"),
+                              "Ctrl+8", "book-text"))
+        m.addAction(self._act("go_community", "Comunidade simulada", lambda: self.ws.open_environment("community"),
+                              "Ctrl+9", "users"))
 
         m = mb.addMenu("&Ferramentas")
         m.addAction(self._act("integrity", "Verificar integridade do projeto…", self.integrity_dialog, None,
@@ -409,6 +414,15 @@ class MainWindow(QMainWindow):
             self.ws.open(d.result_ref)
         elif self.ws and self.ws.current[0] == "node" and not self.project.manuscript.is_active(self.ws.current[1]):
             self.ws.open(("desk",))
+
+    def prepare_publication(self) -> None:
+        if not self.ws:
+            return
+        cur = self.ws.current
+        if cur and cur[0] in ("node", "reader"):
+            self.ws.prepare_publication(cur[1])
+        else:
+            info(self, "Preparar publicação", "Abra o capítulo, cena ou rascunho que quer publicar.")
 
     def reader_mode(self) -> None:
         if not self.ws:
