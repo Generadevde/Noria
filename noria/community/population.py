@@ -176,5 +176,7 @@ def describe(r: dict[str, Any]) -> str:
     top = sorted(r["traits"].items(), key=lambda kv: -kv[1])[:4]
     tops = ", ".join(TRAIT_LABELS.get(k, k) for k, _v in top)
     st = r["style"]
-    return (f"{r['name']} (@{r['handle']}): {archs}. Mais forte em: {tops}. Escreve de forma {st.get('registro')} "
-            f"e {st.get('tamanho')}{', às vezes com emoji' if st.get('emoji') else ''}.")
+    reg = {"brincalhao": "brincalhona"}.get(st.get("registro"), st.get("registro"))
+    size = {"curto": "curta", "medio": "média", "longo": "longa"}.get(st.get("tamanho"), st.get("tamanho"))
+    return (f"{r['name']} (@{r['handle']}): {archs}. Mais forte em: {tops}. Escreve de forma {reg} "
+            f"e {size}{', às vezes com emoji' if st.get('emoji') else ''}.")

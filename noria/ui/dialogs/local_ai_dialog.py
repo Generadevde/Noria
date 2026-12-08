@@ -64,6 +64,10 @@ class LocalAIDialog(QDialog):
         row.addWidget(self.go)
         self.test_btn = button("Testar", None, "refresh-cw", self.test)
         row.addWidget(self.test_btn)
+        self.eval_btn = button("Testar com meus capítulos", None, "flask-conical", self.evaluate,
+                               "Pede ~11 textos de leitores (comentários, teoria, resenha, fanart, Wiki…) numa cópia "
+                               "descartável da comunidade e grava um relatório para você avaliar a qualidade")
+        row.addWidget(self.eval_btn)
         self.cancel_btn = button("Cancelar", None, "x", self.cancel)
         row.addWidget(self.cancel_btn)
         row.addStretch(1)
@@ -89,6 +93,7 @@ class LocalAIDialog(QDialog):
         self.go.setEnabled(not busy)
         self.go.setText("Atualizar / reinstalar" if ai.ready() else "Baixar e ligar")
         self.test_btn.setEnabled(not busy and ai.ready())
+        self.eval_btn.setEnabled(not busy and ai.ready())
         self.cancel_btn.setVisible(busy)
 
     def _run(self, fn, on_done) -> None:
@@ -101,7 +106,12 @@ class LocalAIDialog(QDialog):
         self.job.start()
 
     def _progress(self, done: int, total: int, label: str) -> None:
-        if total:
+        if done < 0:  # contagem de textos (teste com capítulos), não de bytes
+            k = -done - 1
+            self.bar.setRange(0, total)
+            self.bar.setValue(k)
+            self.status.setText(f"Texto {k + 1} de {total}: {label}…" if k < total else "Gravando o relatório…")
+        elif total:
             self.bar.setRange(0, 1000)
             self.bar.setValue(int(1000 * done / total))
             self.status.setText(f"{label}: {gb(done)} de {gb(total)}")
@@ -154,6 +164,47 @@ class LocalAIDialog(QDialog):
         def done(res) -> None:
             load, gen_s, out = res
             self.refresh(f"Carregou em {load:.0f} s e respondeu em {gen_s:.0f} s: {out[:200]}")
+
+        self._run(work, done)
+
+    def evaluate(self) -> None:
+        from ...services import ai_eval, community_link
+        path = community_link.community_path(self.main.config)
+        if not path.is_file():
+            info(self, "Testar com meus capítulos", "Ainda não há comunidade. Publique um capítulo, cadastre leitores e "
+                                                   "avance o tempo; depois volte aqui.")
+            return
+        if not confirm(self, "Testar com meus capítulos",
+                       "A IA vai escrever ~11 textos como se fossem leitores, usando os capítulos que eles já leram. "
+                       "Num notebook sem placa de vídeo isso costuma levar de 5 a 20 minutos.\n\nTudo acontece numa "
+                       "cópia descartável: nada aparece na comunidade. No fim, um relatório é salvo em Documentos › "
+                       "NÓRIA › Relatórios.", "Começar"):
+            return
+
+        def work(job: _Job):
+            from ...community.provider import LocalProvider, ProviderConfig
+            from ...community.store import CommunityStore
+            st = CommunityStore(path)
+            cfg = ProviderConfig.from_meta(st.meta)
+            st.close()
+            job.progress.emit(0, 0, "Ligando a IA (carregando o modelo na memória)")
+            cfg.url = ai.start()
+            cfg.timeout_s = max(cfg.timeout_s, 300.0)
+
+            def prog(i: int, n: int, msg: str) -> None:
+                ai.touch()
+                job.progress.emit(-i - 1, n, msg)
+
+            return ai_eval.evaluate(path, LocalProvider(cfg), prog, lambda: job.cancelled)
+
+        def done(rep) -> None:
+            from PySide6.QtCore import QUrl
+            from PySide6.QtGui import QDesktopServices
+            self.refresh(f"{'Interrompido. ' if rep.cancelled else ''}{rep.accepted} de {len(rep.items)} textos "
+                         f"aceitos pela verificação, {rep.mean_seconds:.0f} s em média por texto. Relatório: "
+                         f"{rep.path}")
+            if rep.path:
+                QDesktopServices.openUrl(QUrl.fromLocalFile(str(rep.path)))
 
         self._run(work, done)
 
