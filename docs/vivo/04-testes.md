@@ -1,0 +1,91 @@
+# NÓRIA VIVO · 04 · Testes de aceitação
+
+Suíte completa: **74 testes aprovados** (41 originais + 33 novos), Python 3.13, PySide6 6.12, `QT_QPA_PLATFORM=offscreen`.
+
+```bash
+QT_QPA_PLATFORM=offscreen python -m pytest            # tudo
+QT_QPA_PLATFORM=offscreen python -m pytest tests/test_vivo_*.py
+```
+
+Os testes que usam “IA” rodam com `tests/fake_provider.py` (provedor determinístico **só de QA**). Eles provam regras
+(escopo, citações, privacidade, idempotência), **não** a qualidade dos textos. Avaliação com modelo real: não executada.
+
+## Documento mestre
+
+| ID | Resultado | Onde |
+|---|---|---|
+| T01 projeto 1.0.0 | aprovado | `test_old_version_still_opens_project` + 41 testes originais |
+| T02 escrita livre sem projeto | aprovado | `test_free_writing_without_project_and_continue` |
+| T03 converter rascunho | aprovado | `test_free_text_and_place`, `test_split_merge_nodes`, `test_move_between_projects` |
+| T04 capítulo com cenas | aprovado | `test_compose_chapter_with_scenes_order_and_separators` |
+| T05 publicar seleção | aprovado | `test_publish_selection_only` |
+| T06 rascunho muda depois | aprovado | `test_edition_is_frozen_and_errata_keeps_anchors` |
+| T07 errata e nova edição | aprovado (parcial: remapeamento de âncora por UID de parágrafo) | idem |
+| T08 queda entre outbox e projeção | aprovado | `test_outbox_crash_recovery_is_idempotent` |
+| T09 segredo privado | aprovado | `test_private_material_never_reaches_community`, `test_reader_never_sees_unread_or_private` |
+| T10 instrução maliciosa no texto | aprovado (estrutural) | `test_reader_never_sees_unread_or_private` |
+| T11 capítulo longo, pista no final | não executado (janela contínua implementada; análise em várias passagens não) | — |
+| T12 leitor só leu caps. 1–2 | aprovado | `test_reader_never_sees_unread_or_private` |
+| T13 gostos divergentes | não executado com modelo real | — |
+| T14 fechar/reabrir | aprovado | `test_comment_generation_with_sources`, `test_goal_does_not_accept_or_close_and_response_persists` |
+| T15 citação inexistente | aprovado | `test_invented_quote_is_rejected` |
+| T16 comentário em edição antiga | parcial (comentário guarda a edição; tela troca de edição e marca “sobre outra edição”) | interface |
+| T17 tópico e resposta encadeada | aprovado | `test_author_forum_topic_gets_replies`, `test_author_comment_gets_contextual_replies` |
+| T18–T19 teorias e cápsula | não executado (ausente) | — |
+| T20–T21 Power Scaling / nomes iguais | não executado (ausente; IDs por universo existem na projeção) | — |
+| T22 fã-clube | não executado (ausente) | — |
+| T23 entrevista | não executado (ausente) | — |
+| T24 enquete | não executado (ausente) | — |
+| T25 resenha de livro incompleto | não executado (ausente) | — |
+| T26 Wiki | não executado (ausente) | — |
+| T27 conselho editorial | não executado (ausente) | — |
+| T28–T29 comunidade compartilhada/isolada | parcial (adesão por projeto; isolamento por universo não implementado) | — |
+| T30 avançar e pausar | aprovado | `test_reading_is_consistent_and_paused_means_paused` |
+| T31 autor ausente | aprovado (não há perda de leitores por tempo; relógio não anda sozinho) | idem |
+| T32 provedor ausente/erro | aprovado | `test_failures_keep_queue_and_are_idempotent`, `test_provider_only_loopback` |
+| T33 fila interrompida | aprovado | `test_failures_keep_queue_and_are_idempotent` |
+| T34 1.000 perfis | aprovado (sem IA) | `medicoes/comunidade-1000.json` |
+| T35 5.000 perfis | medido (sem IA): 0,6 s por dia simulado, em thread | `medicoes/comunidade-5000.json` |
+| T36 exportação | aprovado | `test_export_has_no_community_content` |
+| T37 backup/restauração | parcial (backup consistente da comunidade; restauração manual do arquivo) | — |
+| T38 despublicar/arquivar | aprovado | `test_queue_reorder_cancel_and_status` |
+| T39 1366×768 e 1280×720 | aprovado (capturas reais em `img/`) | — |
+| T40 comunidade desligada | aprovado (sem adesão, nada é projetado nem gerado; abas ocultas) | testes de publicação |
+| T41 conteúdo ofensivo | parcial (regras no prompt, ocultar comentário; sem filtro de linguagem configurável) | — |
+| T42 atualização/rollback | não executado (atualizador ausente) | — |
+| T43 ZIP/HTML malicioso | herdado da 1.0.0 (importação segura de ZIP); saídas do modelo são texto escapado | — |
+| T44 recalcular métricas | aprovado (contadores sempre por consulta aos registros) | `test_reading_is_consistent…` |
+| T45 fanfic/meme | não executado (ausente) | — |
+| T46 leitura sem comunidade | aprovado | `test_new_story_and_reader` |
+| T47 notificações desligadas | não se aplica (não há notificações) | — |
+| T48 projeto movido | parcial (UUID do projeto na projeção; sem catálogo de caminhos) | — |
+
+## Anexo de expansão
+
+| ID | Resultado | Onde |
+|---|---|---|
+| E01 projeto antigo | aprovado | T01 |
+| E02 petição espontânea | aprovado (com provedor de QA) | `test_spontaneous_petition_counter_and_single_object` |
+| E03 assinatura única | aprovado | `test_signature_unique_eligible_and_withdraw` |
+| E04 elegibilidade | aprovado | idem |
+| E05 retirada | aprovado | idem |
+| E06 alteração material | aprovado | `test_substantial_revision_does_not_inherit_support` |
+| E07 meta | aprovado | `test_goal_does_not_accept_or_close_and_response_persists` |
+| E08 resposta persiste | aprovado | idem |
+| E09 contrapetição | aprovado quando a população tem um cético elegível | `test_spontaneous_petition_counter_and_single_object` |
+| E10 debate | não executado (ausente) | — |
+| E11 autor no fórum | aprovado | `test_author_forum_topic_gets_replies` |
+| E12 declaração autoral | parcial (voz do autor marcada; sem “esclarecimento canônico”) | — |
+| E13–E14, E17–E22 | não executado (ausente) | — |
+| E15 recomendações | parcial (descoberta com origem registrada no log) | — |
+| E16 crescimento | aprovado | `test_population_identity_and_growth` |
+| E23 segredo-canário | aprovado | `test_reader_never_sees_unread_or_private` |
+| E24 injeção | aprovado (estrutural) | idem |
+| E25 causalidade/limite | aprovado | `test_spontaneous_petition_counter_and_single_object` |
+| E26 pausa | aprovado | T30 |
+| E27 queda durante assinatura | aprovado | `test_crash_mid_signature_keeps_integrity` |
+| E28 sem modelo | aprovado | `test_without_model_only_procedural` |
+| E29 desabilitar recurso | parcial (comunidade desligada não gera nada; sem chave por recurso) | — |
+| E30 interface | aprovado | capturas em `img/` |
+| E31 desempenho | aprovado (sem IA) | `medicoes/` |
+| E32 backup | parcial | T37 |

@@ -1,0 +1,21 @@
+{
+  "version": "1.0.0",
+  "python": "3.13.18",
+  "machine": "x86_64",
+  "cpu": "x86_64",
+  "system": "Linux-6.18.44-fc-v1300-x86_64-with-glibc2.39",
+  "words_target": 300000,
+  "rss_start_mb": 56.9,
+  "populate_s": 0.42,
+  "words_real": 300000,
+  "db_mb": 9.1,
+  "open_core_s": 0.001,
+  "rss_after_open_mb": 64.7,
+  "search_ms_median": 3.2,
+  "search_ms_p95": 7.2,
+  "pdf_book_s": 0.55,
+  "pdf_book_words": 100000,
+  "open_ui_s": 0.233,
+  "rss_ui_mb": 96.3,
+  "rss_end_mb": 99.7
+}

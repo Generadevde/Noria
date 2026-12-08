@@ -38,6 +38,12 @@ class PreferencesDialog(QDialog):
         self.tour = QCheckBox("Oferecer o tour guiado ao abrir um projeto pela primeira vez")
         self.tour.setChecked(bool(config.get("offer_tour", True)))
         f.addRow("", self.tour)
+        from ...services.desk import NAMING_CHOICES
+        self.naming = QComboBox()
+        for k, label in NAMING_CHOICES.items():
+            self.naming.addItem(label, k)
+        self.naming.setCurrentIndex(max(0, self.naming.findData(config.get("free_text_naming", "numero"))))
+        f.addRow("Nome dos textos livres", self.naming)
         lay.addWidget(box)
 
         box = QGroupBox("Salvamento e segurança")
@@ -105,6 +111,7 @@ class PreferencesDialog(QDialog):
         c.set("show_format_bar", self.format_bar.isChecked(), save=False)
         c.set("typewriter", self.typewriter.isChecked(), save=False)
         c.set("offer_tour", self.tour.isChecked(), save=False)
+        c.set("free_text_naming", self.naming.currentData(), save=False)
         c.set("autosave_ms", int(self.autosave.value() * 1000), save=False)
         c.set("backup_interval_min", self.backup_interval.value(), save=False)
         c.set("backup_keep", self.backup_keep.value(), save=False)

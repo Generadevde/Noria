@@ -129,6 +129,12 @@ Para fazer uma cópia manual, basta copiar a pasta inteira com o programa fechad
 
 A lista completa está em **Ajuda › Atalhos de teclado**.
 
+## NÓRIA VIVO (em desenvolvimento)
+
+Na branch `noria-vivo`: escrita livre e caixa de entrada, publicação local em edições congeladas e uma
+comunidade de leitores **fictícios**, simulada e offline (opcional), com IA local opcional. Veja
+[docs/vivo](docs/vivo/README.md) e o [registro de mudanças](CHANGELOG.md).
+
 ## Documentação
 
 - [Manual de uso](docs/MANUAL.md)
@@ -139,7 +145,7 @@ A lista completa está em **Ajuda › Atalhos de teclado**.
 ```bash
 ./scripts/executar.sh                        # roda a partir do código (cria .venv na primeira vez)
 python -m pip install -r requirements-dev.txt
-QT_QPA_PLATFORM=offscreen python -m pytest   # 35 testes: núcleo, exportação e um universo completo pela interface
+QT_QPA_PLATFORM=offscreen python -m pytest   # 74 testes: núcleo, exportação, interface e a expansão NÓRIA VIVO
 ```
 
 Tecnologia: Python 3.10+, Qt 6 (PySide6), SQLite. Sem outras dependências.

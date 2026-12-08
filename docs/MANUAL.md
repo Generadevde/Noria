@@ -118,3 +118,37 @@
 - **Modelos rápidos**: livro impresso 14×21, manuscrito para editora (A4, Courier Prime, espaço 1,75),
   leitura em tela, clássico.
 - Itens marcados como “não incluir na exportação” ficam de fora.
+
+## 12. Escrivaninha (NÓRIA VIVO)
+
+- **Escrita livre** (Ctrl+Alt+L ou tela inicial): abre uma página em branco que salva sozinha. Com um projeto aberto,
+  vira um rascunho dele; sem projeto, vai para a **Caixa de entrada** (`Documentos/NÓRIA/Caixa de entrada`).
+- Nome automático: “Texto livre 1, 2…”. Em *Preferências* é possível escolher data/hora ou as primeiras palavras.
+- **Continuar escrevendo**: volta ao último texto no mesmo ponto do cursor e da rolagem.
+- **Nova história**: título + destino (universo existente, novo ou independente). Nada mais é obrigatório.
+- **Organizar** (topo do texto ou botão direito): rascunho, capítulo, cena, dividir, juntar, levar/copiar para outro
+  projeto. A prévia mostra o que vai acontecer; dividir e juntar guardam a versão anterior no histórico.
+- **Modo leitura** (F5): o texto ou o livro inteiro com aparência de livro, sumário e posição guardada.
+
+## 13. Publicações (NÓRIA VIVO)
+
+- **Publicar…** no topo do texto: escolha obra, tipo, título e o que entra (texto do capítulo, cenas). A prévia é
+  exatamente o que será publicado. Com um trecho selecionado no editor, dá para publicar só a seleção.
+- **Publicar agora** cria uma edição congelada; **Guardar na fila** prepara sem publicar.
+- **Publicações** (Ctrl+8): obras, fila (↑ ↓ para reordenar), edições, **Nova edição…** (errata ou mudança de
+  conteúdo), arquivar, retirar de circulação, voltar a circular. Nada disso altera o manuscrito.
+- Publicar é local: nada vai para a internet.
+
+## 14. Comunidade simulada (NÓRIA VIVO, opcional)
+
+- Ative por projeto em **Publicações › Participar da comunidade…**. Todos os leitores são fictícios e locais.
+- **Comunidade** (Ctrl+9) › Configurações: cadastre a população (50, 300, 1.000…). **Avançar o tempo** faz os
+  leitores descobrirem, lerem e reagirem. **Pausar** congela tudo. O tempo não anda sozinho.
+- **Obras e leitura**: números calculados dos registros; abra uma publicação para ver os comentários por parágrafo
+  (💬) e comentar como autor (geral ou num trecho).
+- **Fórum**: abra tópicos com limite de spoiler; leitores que leram até ali podem responder.
+- **Petições**: pedidos coletivos dos fãs. Uma assinatura por leitor; meta atingida não obriga nada; responda com
+  “recebida”, “em consideração”, “aceita”, “recusada”… (pública ou rascunho privado).
+- **IA local** (opcional): rode `llama-server -m modelo.gguf --port 8080 -c 8192`, marque a opção em
+  Configurações e use **Gerar textos**. Só endereços deste computador são aceitos. Sem IA, ninguém escreve textos.
+- **Leitores**: perfil de cada um, leituras, comentários e o *inspetor técnico* (memórias e traços).
