@@ -39,6 +39,13 @@ Regras:
  "lembranca": "<uma frase curta, em primeira pessoa, do que você quer lembrar disso>"}"""
 
 
+CULTURE_KINDS = ("argumento", "wiki", "dm")
+
+
+def is_culture(kind: str) -> bool:
+    return kind.startswith("criacao:") or kind in CULTURE_KINDS
+
+
 def _norm(s: str) -> str:
     s = unicodedata.normalize("NFC", s or "").lower()
     s = s.replace("“", '"').replace("”", '"').replace("’", "'").replace("—", "-").replace("–", "-")
@@ -87,7 +94,7 @@ class Context:
 
 
 def build_context(store: CommunityStore, job: dict, budget_chars: int = CONTEXT_CHARS) -> Context:
-    if job["kind"] in ("post", "peticao", "teoria", "revisao_teoria", "pergunta"):
+    if job["kind"] in ("post", "peticao", "teoria", "revisao_teoria", "pergunta") or is_culture(job["kind"]):
         budget_chars = min(budget_chars, 6000)  # discussão: menos texto da obra, mais conversa
     rd = get_reader(store, job["reader_uid"])
     prog = store.one("SELECT * FROM reader_progress WHERE reader_uid = ? AND publication_uid = ?",
@@ -104,6 +111,10 @@ def build_context(store: CommunityStore, job: dict, budget_chars: int = CONTEXT_
     # cabe tudo? senão, uma janela contínua (comentário de trecho), marcada como leitura parcial
     total = sum(len(b["text"]) for b in blocks)
     partial = False
+    if job["kind"].startswith("criacao:") or job["kind"] == "wiki":
+        from . import culture  # criações e verbetes olham tudo o que o leitor terminou nesta obra
+        blocks, partial = culture.gather_blocks(store, job, budget_chars)
+        total = 0
     if total > budget_chars:
         partial = True
         rng = random.Random(f"janela:{job['uid']}")
@@ -130,6 +141,19 @@ def build_context(store: CommunityStore, job: dict, budget_chars: int = CONTEXT_
     numbered = "\n".join(f"[{i}] {b['text']}" for i, b in enumerate(blocks, 1))
     if job["kind"] in ("post", "peticao", "teoria", "revisao_teoria", "pergunta"):
         return _extra_context(store, job, rd, pub, work, blocks, numbered, partial)
+    if is_culture(job["kind"]):
+        from . import culture
+        lines = [f"PERFIL: {describe(rd)}", f"Bio: {rd['bio']}", f"OBRA: {work['title'] if work else ''}"]
+        mems = store.q("SELECT text FROM reader_memories WHERE reader_uid = ? ORDER BY importance DESC, sim_time DESC "
+                       "LIMIT 6", (rd["uid"],))
+        if mems:
+            lines.append("LEMBRANÇAS DO PERFIL:\n" + "\n".join(f"- {m['text']}" for m in mems))
+        lines.append("TRECHOS QUE VOCÊ LEU (texto publicado, numerado):\n<<<\n" + numbered + "\n>>>")
+        if partial:
+            lines.append("Você está vendo só uma parte do que leu.")
+        system, lines, visible = culture.extra_context(store, job, lines)
+        return Context([{"role": "system", "content": system}, {"role": "user", "content": "\n\n".join(lines)}],
+                       blocks, visible, partial)
     mems = store.q("SELECT text FROM reader_memories WHERE reader_uid = ? ORDER BY importance DESC, sim_time DESC "
                    "LIMIT 6", (rd["uid"],))
     block_ids = {b["uid"] for b in store.blocks(job["version_uid"], read_upto)}
@@ -188,6 +212,9 @@ def parse(raw: str) -> dict:
 
 
 def validate(store: CommunityStore, job: dict, ctx: Context, raw: str):
+    if is_culture(job["kind"]):
+        from . import culture
+        return culture.validate(store, job, ctx, raw, parse, _check_spoiler_and_voice)
     if job["kind"] == "peticao":
         return validate_petition(store, job, ctx, raw)
     if job["kind"] in ("teoria", "revisao_teoria"):
@@ -320,6 +347,9 @@ def _shingles(text: str) -> set[tuple[str, ...]]:
 # ---- persistência ---------------------------------------------------------------------------
 def persist(store: CommunityStore, job: dict, prop, model: str) -> str:
     """Grava o resultado e suas consequências numa transação, revalidando permissão e versão."""
+    if is_culture(job["kind"]):
+        from . import culture
+        return culture.persist(store, job, prop, model)
     if job["kind"] == "post":
         return _persist_post(store, job, prop, model)
     if job["kind"] == "peticao":

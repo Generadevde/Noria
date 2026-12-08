@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
@@ -243,6 +243,65 @@ CREATE TABLE IF NOT EXISTS group_members (
 """
 
 
+# versão 5: criações de fãs (resenhas, dossiês, fanfics, memes, “E se?”, mistérios), debates e Wiki pública
+SCHEMA_V5 = """
+CREATE TABLE IF NOT EXISTS fan_works (
+    uid TEXT PRIMARY KEY, kind TEXT NOT NULL, work_uid TEXT NOT NULL REFERENCES works_public(uid),
+    publication_uid TEXT REFERENCES publications(uid), reader_uid TEXT REFERENCES readers(uid), title TEXT NOT NULL,
+    body TEXT NOT NULL, sections TEXT NOT NULL DEFAULT '[]', evidence TEXT NOT NULL DEFAULT '[]', rating INTEGER,
+    level INTEGER, resolved_by TEXT, resolved_note TEXT NOT NULL DEFAULT '', highlighted INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'visivel', sim_time REAL NOT NULL, created_at TEXT NOT NULL,
+    generator TEXT NOT NULL DEFAULT 'modelo', model TEXT NOT NULL DEFAULT '', job_uid TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_fan_works_kind ON fan_works(kind, sim_time);
+CREATE TABLE IF NOT EXISTS debates (
+    uid TEXT PRIMARY KEY, work_uid TEXT NOT NULL REFERENCES works_public(uid),
+    publication_uid TEXT REFERENCES publications(uid), kind TEXT NOT NULL, question TEXT NOT NULL,
+    side_a TEXT NOT NULL, side_b TEXT NOT NULL, conditions TEXT NOT NULL DEFAULT '', rounds INTEGER NOT NULL DEFAULT 2,
+    status TEXT NOT NULL DEFAULT 'aberto', creator_kind TEXT NOT NULL DEFAULT 'autor', created_sim REAL NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS debate_arguments (
+    uid TEXT PRIMARY KEY, debate_uid TEXT NOT NULL REFERENCES debates(uid), reader_uid TEXT REFERENCES readers(uid),
+    author_kind TEXT NOT NULL DEFAULT 'leitor', side TEXT NOT NULL, round INTEGER NOT NULL, body TEXT NOT NULL,
+    reply_to TEXT, evidence TEXT NOT NULL DEFAULT '[]', sim_time REAL NOT NULL, generator TEXT NOT NULL DEFAULT 'modelo',
+    model TEXT NOT NULL DEFAULT '', job_uid TEXT
+);
+CREATE TABLE IF NOT EXISTS debate_votes (
+    id INTEGER PRIMARY KEY, debate_uid TEXT NOT NULL REFERENCES debates(uid), reader_uid TEXT NOT NULL,
+    choice TEXT NOT NULL, sim_time REAL NOT NULL, UNIQUE (debate_uid, reader_uid)
+);
+CREATE TABLE IF NOT EXISTS wiki_pages (
+    uid TEXT PRIMARY KEY, work_uid TEXT NOT NULL REFERENCES works_public(uid), title TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'ativa', created_sim REAL NOT NULL, UNIQUE (work_uid, title)
+);
+CREATE TABLE IF NOT EXISTS wiki_revisions (
+    id INTEGER PRIMARY KEY, page_uid TEXT NOT NULL REFERENCES wiki_pages(uid), reader_uid TEXT,
+    author_kind TEXT NOT NULL DEFAULT 'leitor', upto_publication TEXT, claims TEXT NOT NULL, summary TEXT NOT NULL,
+    approved INTEGER NOT NULL DEFAULT 0, sim_time REAL NOT NULL, generator TEXT NOT NULL DEFAULT 'modelo',
+    model TEXT NOT NULL DEFAULT '', job_uid TEXT
+);
+CREATE TABLE IF NOT EXISTS reading_sessions (
+    uid TEXT PRIMARY KEY, work_uid TEXT NOT NULL REFERENCES works_public(uid), title TEXT NOT NULL,
+    first_ordinal REAL NOT NULL, last_ordinal REAL NOT NULL, rereading INTEGER NOT NULL DEFAULT 0,
+    thread_uid TEXT REFERENCES threads(uid), status TEXT NOT NULL DEFAULT 'aberta', created_sim REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS session_members (
+    session_uid TEXT NOT NULL REFERENCES reading_sessions(uid), reader_uid TEXT NOT NULL REFERENCES readers(uid),
+    joined_sim REAL NOT NULL, PRIMARY KEY (session_uid, reader_uid)
+);
+CREATE TABLE IF NOT EXISTS recommendations (
+    id INTEGER PRIMARY KEY, from_uid TEXT NOT NULL, to_uid TEXT NOT NULL, work_uid TEXT NOT NULL,
+    outcome TEXT NOT NULL DEFAULT 'pendente', sim_time REAL NOT NULL, UNIQUE (from_uid, to_uid, work_uid)
+);
+CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY, reader_uid TEXT NOT NULL REFERENCES readers(uid), from_author INTEGER NOT NULL,
+    body TEXT NOT NULL, sim_time REAL NOT NULL, created_at TEXT NOT NULL, generator TEXT NOT NULL DEFAULT 'autor',
+    model TEXT NOT NULL DEFAULT '', job_uid TEXT
+);
+"""
+
+
 class CommunityError(Exception):
     pass
 
@@ -282,6 +341,8 @@ class CommunityStore:
             self.conn.executescript("BEGIN IMMEDIATE;" + SCHEMA_V3 + "PRAGMA user_version = 3;COMMIT;")
         if v < 4:
             self.conn.executescript("BEGIN IMMEDIATE;" + SCHEMA_V4 + "PRAGMA user_version = 4;COMMIT;")
+        if v < 5:
+            self.conn.executescript("BEGIN IMMEDIATE;" + SCHEMA_V5 + "PRAGMA user_version = 5;COMMIT;")
 
     def close(self) -> None:
         try:

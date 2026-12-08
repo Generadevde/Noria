@@ -36,13 +36,15 @@ class AdvanceReport:
     stances: int = 0
     votes: int = 0
     groups: int = 0
+    recommendations: int = 0
+    sessions: int = 0
     notes: list[str] = field(default_factory=list)
 
     def summary(self) -> str:
         parts = [f"{self.discovered} descobriram uma obra", f"{self.started} começaram a ler",
                  f"{self.finished} terminaram uma leitura", f"{self.reactions} reações"]
         if self.jobs:
-            parts.append(f"{self.jobs} comentários na fila de geração")
+            parts.append(f"{self.jobs} textos na fila de geração")
         if self.jobs_skipped:
             parts.append(f"{self.jobs_skipped} ficaram de fora pelo orçamento")
         if self.signatures:
@@ -53,6 +55,10 @@ class AdvanceReport:
             parts.append(f"{self.votes} votos em enquetes")
         if self.groups:
             parts.append(f"{self.groups} movimentos em fã-clubes")
+        if self.recommendations:
+            parts.append(f"{self.recommendations} descobertas por indicação")
+        if self.sessions:
+            parts.append(f"{self.sessions} entradas em leituras coletivas")
         return ", ".join(parts) + "."
 
 
@@ -195,6 +201,16 @@ def advance(store: CommunityStore, hours: float) -> AdvanceReport:
             rep.jobs += schedule_questions(store, rng, sim0, sim1, max(0, budget - rep.jobs))
         if text_on:
             rep.jobs += _schedule_discussion(store, rng, sim0, sim1, max(0, budget - rep.jobs))
+        from . import culture
+        rep.recommendations = culture.recommend_step(store, rng, sim0, sim1)
+        rep.sessions = culture.session_step(store, rng, sim0, sim1)
+        if text_on:
+            rep.jobs += culture.schedule(store, rng, sim0, sim1, max(0, budget - rep.jobs))
+        else:
+            for d in store.q("SELECT * FROM debates WHERE status = 'aberto'"):
+                if store.val("SELECT COUNT(*) FROM debate_arguments WHERE debate_uid = ?", (d["uid"],), 0):
+                    culture._vote_debate(store, rng, d, sim0, sim1)
+        culture.recompute_iceberg(store)
         store.set_sim_time(sim1)
         store.log(sim1, "avanco", None, None, f"{hours:g} h · " + rep.summary())
     return rep
