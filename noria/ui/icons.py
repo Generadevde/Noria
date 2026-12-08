@@ -52,25 +52,27 @@ class _ThemedEngine(QIconEngine):
     """Desenha o ícone com as cores do tema atual (troca de tema sem recriar widgets)."""
 
     def __init__(self, name: str, color_key: str | None = None, fixed: str | None = None,
-                 stroke: float | None = None) -> None:
+                 stroke: float | None = None, env: str = "escrita") -> None:
         super().__init__()
         self.name = name
         self.color_key = color_key
         self.fixed = fixed
         self.stroke = stroke
+        self.env = env
 
     def _color(self, mode: QIcon.Mode, state: QIcon.State) -> str:
+        pal = theme.env(self.env)
         if mode == QIcon.Mode.Disabled:
-            return theme["faint"]
+            return pal["faint"]
         if self.fixed:
             return self.fixed
         if state == QIcon.State.On:
-            return theme["accent"]
+            return pal["accent"]
         if self.color_key:
-            return theme[self.color_key]
+            return pal[self.color_key]
         if mode in (QIcon.Mode.Active, QIcon.Mode.Selected):
-            return theme["text"]
-        return theme["text2"]
+            return pal["text"]
+        return pal["text2"]
 
     def paint(self, painter: QPainter, rect: QRect, mode: QIcon.Mode, state: QIcon.State) -> None:
         dpr = painter.device().devicePixelRatioF() if painter.device() else 1.0
@@ -91,14 +93,15 @@ class _ThemedEngine(QIconEngine):
         return render(self.name, s, self._color(mode, state), self.stroke, 1.0) if pm.isNull() else pm
 
     def clone(self) -> "QIconEngine":
-        return _ThemedEngine(self.name, self.color_key, self.fixed, self.stroke)
+        return _ThemedEngine(self.name, self.color_key, self.fixed, self.stroke, self.env)
 
     def key(self) -> str:
         return "noria-themed"
 
 
-def icon(name: str, color_key: str | None = None, fixed: str | None = None, stroke: float | None = None) -> QIcon:
-    return QIcon(_ThemedEngine(name, color_key, fixed, stroke))
+def icon(name: str, color_key: str | None = None, fixed: str | None = None, stroke: float | None = None,
+         env: str = "escrita") -> QIcon:
+    return QIcon(_ThemedEngine(name, color_key, fixed, stroke, env))
 
 
 def pixmap(name: str, size: int, color: str | None = None, dpr: float = 1.0) -> QPixmap:

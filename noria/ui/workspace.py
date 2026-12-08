@@ -17,20 +17,19 @@ from .widgets import confirm, info
 
 Ref = tuple
 
-# Ambientes: Escrivaninha · Universos · Publicações · Comunidade · Painel do Autor (None = divisória)
+# Barra geral do programa: (chave, ícone, rótulo, explicação). None = divisória.
 ACTIVITIES = [
-    ("manuscript", "feather", "Escrivaninha: escrever, textos livres e manuscrito (Ctrl+2)"),
+    ("desk", "feather", "Escrivaninha", "Começar ou continuar a escrever: textos recentes, rascunhos e obras"),
+    ("manuscript", "book", "Manuscritos", "Livros, capítulos, cenas e textos livres (Ctrl+2)"),
+    ("encyclopedia", "library", "Enciclopédia", "Personagens, lugares e tudo do universo (Ctrl+3)"),
+    ("timeline", "calendar-range", "Cronologia", "Linha do tempo do universo (Ctrl+5)"),
+    ("notes", "sticky-note", "Notas", "Notas, ideias e pesquisas (Ctrl+4)"),
+    ("gallery", "images", "Galeria", "Imagens e arquivos do projeto (Ctrl+6)"),
     None,
-    ("encyclopedia", "library", "Universo · Enciclopédia (Ctrl+3)"),
-    ("timeline", "calendar-range", "Universo · Cronologia (Ctrl+5)"),
-    ("notes", "sticky-note", "Universo · Notas, ideias e pesquisas (Ctrl+4)"),
-    ("gallery", "images", "Universo · Galeria de imagens e arquivos (Ctrl+6)"),
+    ("publications", "book-text", "Publicações", "Preparar, publicar e reler edições (Ctrl+8)"),
+    ("community", "users", "Comunidade", "Comunidade simulada e offline: leitores fictícios (Ctrl+9)"),
     None,
-    ("publications", "book-text", "Publicações: preparar, publicar e ler edições (Ctrl+8)"),
-    ("community", "users", "Comunidade simulada · offline (Ctrl+9)"),
-    ("overview", "layout-dashboard", "Painel do autor: visão geral, metas e dados do projeto (Ctrl+1)"),
-    None,
-    ("search", "search", "Pesquisa privada em todo o projeto (Ctrl+Shift+F)"),
+    ("search", "search", "Pesquisa", "Pesquisa privada em todo o projeto (Ctrl+Shift+F)"),
 ]
 INBOX_HIDDEN = {"encyclopedia", "timeline", "notes", "gallery", "publications", "community", "overview"}
 
@@ -48,68 +47,104 @@ class ProjectBridge(QObject):
 
 
 class ActivityBar(QWidget):
+    """Barra geral: ícones com nome (ou só ícones, recolhida), Configurações no rodapé."""
     activated = Signal(str)
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    WIDE, NARROW = 186, 58
+
+    def __init__(self, parent: QWidget | None = None, compact: bool = False) -> None:
         super().__init__(parent)
-        self.setObjectName("ActivityBar")
+        from PySide6.QtWidgets import QPushButton
+        self.setObjectName("NavBar")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        self.setFixedWidth(52)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(0, 8, 0, 8)
-        lay.setSpacing(2)
+        lay.setContentsMargins(0, 10, 0, 10)
+        lay.setSpacing(1)
+        self.brand = QWidget()
+        bl = QHBoxLayout(self.brand)
+        bl.setContentsMargins(18, 2, 10, 12)
+        bl.setSpacing(8)
+        self.logo = QLabel()
+        self.logo.setPixmap(icons.logo_pixmap(22, 2.0))
+        bl.addWidget(self.logo)
+        self.brand_text = QLabel("NÓRIA")
+        self.brand_text.setProperty("role", "section")
+        bl.addWidget(self.brand_text, 1)
+        lay.addWidget(self.brand)
         self.group = QButtonGroup(self)
         self.group.setExclusive(True)
-        self.buttons: dict[str, QToolButton] = {}
+        self.buttons: dict[str, QPushButton] = {}
+        self.labels: dict[str, str] = {}
         self.dividers: list[QWidget] = []
         for item in ACTIVITIES:
             if item is None:
                 line = QWidget()
-                line.setFixedHeight(9)
+                line.setFixedHeight(13)
                 ll = QVBoxLayout(line)
-                ll.setContentsMargins(14, 4, 14, 4)
+                ll.setContentsMargins(16, 6, 16, 6)
                 bar = QWidget()
                 bar.setFixedHeight(1)
                 bar.setObjectName("ActivityDivider")
-                bar.setStyleSheet(f"background: {theme['border']};")
+                bar.setStyleSheet(f"background: {theme['border_soft']};")
                 ll.addWidget(bar)
                 lay.addWidget(line)
                 self.dividers.append(line)
                 continue
-            key, icon_name, tip = item
-            b = self._make(key, icon_name, tip, checkable=True)
+            key, icon_name, text, tip = item
+            b = self._make(key, icon_name, text, tip, checkable=True)
             self.group.addButton(b)
             lay.addWidget(b)
         lay.addStretch(1)
-        for key, icon_name, tip in (("trash", "trash-2", "Lixeira"),
-                                    ("theme", "sun", "Alternar tema claro/escuro"),
-                                    ("settings", "settings", "Configurações do projeto")):
-            b = self._make(key, icon_name, tip, checkable=False)
-            lay.addWidget(b)
+        self.settings_menu_btn = self._make("settings", "settings", "Configurações",
+                                            "Aparência e temas, preferências, projeto, painel e lixeira",
+                                            checkable=False)
+        lay.addWidget(self.settings_menu_btn)
+        self.buttons["trash"] = self.settings_menu_btn  # a lixeira mora no menu de Configurações
+        self.collapse = self._make("collapse", "panel-left-close", "Recolher", "Recolher ou expandir esta barra",
+                                   checkable=False)
+        lay.addWidget(self.collapse)
+        self.compact = False
+        self.set_compact(compact)
+        theme.changed.connect(self._restyle)
 
-    def _make(self, key: str, icon_name: str, tip: str, checkable: bool) -> QToolButton:
-        b = QToolButton()
-        b.setProperty("kind", "activity")
+    def _make(self, key: str, icon_name: str, text: str, tip: str, checkable: bool):
+        from PySide6.QtWidgets import QPushButton
+        b = QPushButton(text)
+        b.setProperty("kind", "nav")
         b.setIcon(icons.icon(icon_name))
-        b.setIconSize(QSize(20, 20))
-        b.setToolTip(tip)
+        b.setIconSize(QSize(18, 18))
+        b.setToolTip(f"<b>{text}</b><br>{tip}")
         b.setCheckable(checkable)
         b.setCursor(Qt.CursorShape.PointingHandCursor)
         b.clicked.connect(lambda _=False, k=key: self.activated.emit(k))
         self.buttons[key] = b
+        self.labels[key] = text
         return b
 
-        theme.changed.connect(self._restyle)
+    def set_compact(self, on: bool) -> None:
+        self.compact = on
+        self.setFixedWidth(self.NARROW if on else self.WIDE)
+        self.brand_text.setVisible(not on)
+        self.brand.layout().setContentsMargins(18 if not on else 18, 2, 10, 12)
+        for key, b in self.buttons.items():
+            if key == "trash":
+                continue
+            b.setText("" if on else self.labels.get(key, ""))
+            b.setProperty("compact", "true" if on else "false")
+            b.style().unpolish(b)
+            b.style().polish(b)
+        self.collapse.setIcon(icons.icon("panel-left-open" if on else "panel-left-close"))
+        self.collapse.setText("" if on else "Recolher")
 
     def _restyle(self) -> None:
         for line in self.dividers:
             bar = line.findChild(QWidget, "ActivityDivider")
             if bar is not None:
-                bar.setStyleSheet(f"background: {theme['border']};")
+                bar.setStyleSheet(f"background: {theme['border_soft']};")
 
     def set_available(self, key: str, on: bool) -> None:
         b = self.buttons.get(key)
-        if b is not None:
+        if b is not None and key != "trash":
             b.setVisible(on)
 
     def set_current(self, key: str) -> None:
@@ -119,6 +154,8 @@ class ActivityBar(QWidget):
 
 
 class BottomBar(QWidget):
+    savedChanged = Signal(str, str)
+
     def __init__(self, ws: "Workspace") -> None:
         super().__init__(ws)
         self.ws = ws
@@ -164,6 +201,7 @@ class BottomBar(QWidget):
                  "saving": "Salvando…", "error": "Erro ao salvar!"}
         self.save_dot.setStyleSheet(f"background: {colors.get(state, theme['muted'])}; border-radius: 4px;")
         self.save_label.setText(texts.get(state, state))
+        self.savedChanged.emit(state, texts.get(state, state))
 
     def show_message(self, text: str, ms: int = 5000) -> None:
         self.message.setText(text)
@@ -218,7 +256,10 @@ class Workspace(QWidget):
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(0)
         root.addLayout(body, 1)
-        self.activity = ActivityBar(self)
+        self._mode: str | None = None
+        self._saved_vis: dict | None = None
+        self._nav_pref = config.get("window", {}).get("nav_compact")  # None = automático
+        self.activity = ActivityBar(self, compact=bool(self._nav_pref))
         self.activity.activated.connect(self.on_activity)
         body.addWidget(self.activity)
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -305,11 +346,12 @@ class Workspace(QWidget):
         sizes = self.splitter.sizes()
         if self.left.isVisible() and self.inspector.isVisible() and all(s > 0 for s in sizes):
             win["splitter"] = sizes
-        roomy = getattr(self, "_roomy", None)
+        roomy = self._saved_vis
         win["left_visible"] = (roomy["left"] if roomy else self.left.isVisible()) if not self.focus_mode \
             else self._pre_focus.get("left", True)
         win["right_visible"] = ((roomy["right"] if roomy else self.inspector.isVisible()) if not self.focus_mode
                                 else self._pre_focus.get("right", True))
+        win["nav_compact"] = self._nav_pref
         win["panel"] = self.current_panel()
         self.config.set("window", win)
 
@@ -322,9 +364,24 @@ class Workspace(QWidget):
 
     def toggle_left(self) -> None:
         self.left.setVisible(not self.left.isVisible())
+        self._auto_nav()
 
     def toggle_right(self) -> None:
         self.inspector.setVisible(not self.inspector.isVisible())
+        self._auto_nav()
+
+    def _auto_nav(self) -> None:
+        """Sem preferência do autor, a barra geral se recolhe sozinha quando o espaço aperta."""
+        if self._nav_pref is not None:
+            return
+        left, right, w = self.left.isVisible(), self.inspector.isVisible(), self.width()
+        want = (left and right and w < 1560) or ((left or right) and w < 1180)
+        if want != self.activity.compact:
+            self.activity.set_compact(want)
+
+    def resizeEvent(self, e) -> None:  # noqa: N802
+        super().resizeEvent(e)
+        self._auto_nav()
 
     # ---- painéis e atividades ------------------------------------------------------------
     def panel(self, name: str) -> QWidget:
@@ -344,9 +401,35 @@ class Workspace(QWidget):
         self.left.setCurrentWidget(w)
         self.left.setVisible(True)
         self.activity.set_current(name)
+        self._auto_nav()
         return w
 
+    def settings_menu(self) -> None:
+        """Configurações e ferramentas administrativas, fora do caminho da escrita."""
+        from PySide6.QtWidgets import QMenu
+        m = QMenu(self)
+        acts = self.main.actions
+        for key in ("appearance", "dark", None, "prefs", "project_settings", None, "go_overview", "backups",
+                    "go_trash"):
+            if key is None:
+                m.addSeparator()
+            elif key in acts and acts[key].isVisible():
+                m.addAction(acts[key])
+        b = self.activity.buttons["settings"]
+        m.exec(b.mapToGlobal(b.rect().topRight()))
+
     def on_activity(self, key: str) -> None:
+        if key == "collapse":
+            self._nav_pref = not self.activity.compact
+            self.activity.set_compact(self._nav_pref)
+            self.save_layout()
+            return
+        if key == "settings":
+            self.settings_menu()
+            return
+        if key == "desk":
+            self.open(("desk",))
+            return
         if key == "overview":
             self.open(("overview",))
             self.activity.set_current("overview")
@@ -367,9 +450,16 @@ class Workspace(QWidget):
         elif key == "search":
             p = self.show_panel("search")
             p.focus_search()
-        elif key == "manuscript" and self.current[0] not in ("node", "reader", "desk"):
+        elif key == "manuscript" and self.current[0] not in ("node", "reader"):
             self.show_panel("manuscript")
-            self.open(("desk",))
+            from ..services import desk as _desk
+            last = _desk.last_document(self.project)
+            if last:
+                self.open(("node", last))
+            else:
+                books = self.project.manuscript.books()
+                self.open(("node", books[0]["id"]) if books else ("desk",))
+            self.activity.set_current("manuscript")
         elif key in ("publications", "community"):
             self.open_environment(key)
         else:
@@ -463,7 +553,7 @@ class Workspace(QWidget):
             ref = ("overview",)
         if name_of_view(v) != "document":
             self.bottom.set_counts("")
-        self._roomy_layout(kind == "community")
+        self._set_mode("community" if kind == "community" else "desk" if kind == "desk" else None)
         v.load(ref, **kw)
         changed = self.center.currentWidget() is not v or tuple(self.current) != ref
         self.center.setCurrentWidget(v)
@@ -490,22 +580,42 @@ class Workspace(QWidget):
             if node.get("kind") not in ("book", "folder"):
                 self.config.set("last_session", {"path": str(p.folder), "ref": list(ref), "title": node.get("title", ""),
                                                  "project": p.name, "inbox": self.inbox})
-        if kind == "overview":
-            self.activity.set_current("overview")
+        if kind in ("node", "reader"):
+            self.activity.set_current("manuscript")
+        elif kind in ("publications", "edition"):
+            self.activity.set_current("publications")
+        elif kind in ("entry", "category"):
+            self.activity.set_current("encyclopedia")
+        elif kind == "note":
+            self.activity.set_current("notes")
+        elif kind in ("timeline", "event"):
+            self.activity.set_current("timeline")
+        elif kind in ("gallery", "media"):
+            self.activity.set_current("gallery")
+        self._auto_nav()
         self.refChanged.emit(ref)
         self.main.update_actions()
 
-    def _roomy_layout(self, on: bool) -> None:
-        """A comunidade tem navegação e coluna próprias: em telas pequenas, recolhe os painéis do projeto
-        enquanto ela está aberta e os devolve ao sair."""
-        if on and not getattr(self, "_roomy", None) and self.width() < 1600:
-            self._roomy = {"left": self.left.isVisible(), "right": self.inspector.isVisible()}
+    def _set_mode(self, mode: str | None) -> None:
+        """Escrivaninha e comunidade ocupam a tela toda: os painéis do projeto saem e voltam como estavam.
+        Na comunidade a barra geral também sai — a navegação dela assume (e há um botão para voltar)."""
+        if mode == self._mode:
+            return
+        if self._mode is None and mode is not None and not self.focus_mode:
+            self._saved_vis = {"left": self.left.isVisible(), "right": self.inspector.isVisible()}
+        if mode is not None:
             self.left.hide()
             self.inspector.hide()
-        elif not on and getattr(self, "_roomy", None):
-            self.left.setVisible(self._roomy["left"])
-            self.inspector.setVisible(self._roomy["right"])
-            self._roomy = None
+        community = mode == "community"
+        self.activity.setVisible(not community and not self.focus_mode)
+        self.bottom.setVisible(not community and not self.focus_mode)
+        if mode is None and self._saved_vis is not None:
+            self.left.setVisible(self._saved_vis["left"])
+            self.inspector.setVisible(self._saved_vis["right"])
+            self._saved_vis = None
+        self._mode = mode
+        if mode == "desk":
+            self.activity.set_current("desk")
 
     def _fade_in(self, w: QWidget) -> None:
         """Transição discreta ao trocar de tela."""

@@ -7,7 +7,6 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QF
                                QHBoxLayout, QLabel, QLineEdit, QSpinBox, QVBoxLayout)
 
 from ...core.config import Config
-from ..theme import theme
 from ..widgets import button
 
 
@@ -24,11 +23,9 @@ class PreferencesDialog(QDialog):
 
         box = QGroupBox("Aparência e escrita")
         f = QFormLayout(box)
-        self.theme = QComboBox()
-        self.theme.addItem("Escuro", "dark")
-        self.theme.addItem("Claro", "light")
-        self.theme.setCurrentIndex(max(0, self.theme.findData(config.get("theme", "dark"))))
-        f.addRow("Tema", self.theme)
+        ap_btn = button("Aparência e temas…", None, "palette", self._appearance,
+                        "Temas da escrita, da comunidade e da leitura; cores, fontes, tamanho e densidade")
+        f.addRow("Tema", ap_btn)
         self.format_bar = QCheckBox("Mostrar a barra de formatação no editor")
         self.format_bar.setChecked(bool(config.get("show_format_bar", True)))
         f.addRow("", self.format_bar)
@@ -107,7 +104,6 @@ class PreferencesDialog(QDialog):
 
     def _save(self) -> None:
         c = self.config
-        new_theme = self.theme.currentData()
         c.set("show_format_bar", self.format_bar.isChecked(), save=False)
         c.set("typewriter", self.typewriter.isChecked(), save=False)
         c.set("offer_tour", self.tour.isChecked(), save=False)
@@ -118,10 +114,13 @@ class PreferencesDialog(QDialog):
         c.set("external_backup_dir", self.ext.text().strip(), save=False)
         c.set("external_backup_keep", self.ext_keep.value(), save=False)
         c.set("projects_dir", self.projects.text().strip(), save=False)
-        c.set("theme", new_theme)
-        if new_theme != theme.name:
-            theme.apply(new_theme)
-            main = self.parent()
-            if hasattr(main, "actions") and "dark" in main.actions:
-                main.actions["dark"].setChecked(new_theme == "dark")
+        c.save()
         self.accept()
+
+    def _appearance(self) -> None:
+        main = self.parent()
+        if hasattr(main, "appearance"):
+            main.appearance()
+        else:
+            from .appearance import AppearanceDialog
+            AppearanceDialog(self, self.config).exec()

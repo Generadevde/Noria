@@ -48,6 +48,13 @@ class DocumentView(QWidget):
         b = IconButton("arrow-right", "Avançar (Alt+→)")
         b.clicked.connect(ws.forward)
         hl.addWidget(b)
+        self.prev_btn = IconButton("chevron-left", "Capítulo ou texto anterior (Ctrl+PgUp)")
+        self.prev_btn.clicked.connect(lambda: self.step(-1))
+        self.next_btn = IconButton("chevron-right", "Próximo capítulo ou texto (Ctrl+PgDown)")
+        self.next_btn.clicked.connect(lambda: self.step(1))
+        hl.addSpacing(6)
+        hl.addWidget(self.prev_btn)
+        hl.addWidget(self.next_btn)
         self.crumbs = ElidedLabel()
         self.crumbs.setProperty("role", "muted")
         hl.addWidget(self.crumbs, 1)
@@ -66,6 +73,12 @@ class DocumentView(QWidget):
         self.words.setProperty("role", "muted")
         hl.addSpacing(8)
         hl.addWidget(self.words)
+        self.saved = QLabel("")
+        self.saved.setProperty("role", "small")
+        self.saved.setToolTip("Salvamento automático: tudo é gravado sozinho a cada pausa na digitação")
+        hl.addSpacing(6)
+        hl.addWidget(self.saved)
+        ws.bottom.savedChanged.connect(self._saved_state)
         hl.addSpacing(4)
         # barra curta de ações: Salvar · Organizar · Ler (· Preparar publicação, quando houver)
         b = IconButton("save", "Salvar agora e guardar uma versão no histórico (Ctrl+S)")
@@ -78,9 +91,16 @@ class DocumentView(QWidget):
         self.read_btn = IconButton("book-open", "Ler como livro (F5)", text="Ler")
         self.read_btn.clicked.connect(lambda: ws.open(("reader", self.node_id)) if self.node_id else None)
         hl.addWidget(self.read_btn)
-        self.publish_btn = IconButton("file-up", "Preparar publicação (nada é publicado sem confirmar)",
-                                      text="Publicar…")
-        self.publish_btn.clicked.connect(lambda: ws.prepare_publication(self.node_id) if self.node_id else None)
+        self.universe_btn = IconButton("users", "Personagens, lugares e fatos ligados a este texto (painel direito)",
+                                       checkable=True)
+        self.universe_btn.clicked.connect(lambda: (ws.toggle_right(), self.universe_btn.setChecked(
+            ws.inspector.isVisible())))
+        hl.addWidget(self.universe_btn)
+        hl.addSpacing(4)
+        from ..kit import pbutton
+        self.publish_btn = pbutton("Publicar", "primary", "file-up",
+                                   lambda: ws.prepare_publication(self.node_id) if self.node_id else None,
+                                   "Publicar este texto: conferir a prévia e confirmar (nada sai sem você)")
         self.publish_btn.setVisible(False)
         hl.addWidget(self.publish_btn)
         hl.addSpacing(4)
@@ -158,6 +178,10 @@ class DocumentView(QWidget):
         self._esc = QShortcut(QKeySequence(Qt.Key.Key_Escape), self)
         self._esc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         self._esc.activated.connect(self._escape)
+        for seq, d in (("Ctrl+PgUp", -1), ("Ctrl+PgDown", 1)):
+            sc = QShortcut(QKeySequence(seq), self)
+            sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            sc.activated.connect(lambda d=d: self.step(d))
         theme.changed.connect(self._style_title_row)
         self._style_title_row()
 
@@ -196,6 +220,13 @@ class DocumentView(QWidget):
         self.set_mode("text")
         self.publish_btn.setVisible(self.ws.feature_ready("publications") and node["kind"] in
                                     ("chapter", "scene", "draft", "text", "part"))
+        seq = self._sequence()
+        idx = seq.index(nid) if nid in seq else -1
+        self.prev_btn.setEnabled(idx > 0)
+        self.next_btn.setEnabled(0 <= idx < len(seq) - 1)
+        self.prev_btn.setVisible(bool(seq))
+        self.next_btn.setVisible(bool(seq))
+        self.universe_btn.setChecked(self.ws.inspector.isVisible())
         pos = self.cursor_pos.get(nid)
         saved = None
         if pos is None:
@@ -234,6 +265,35 @@ class DocumentView(QWidget):
         parts = [a["title"] for a in self.p.manuscript.ancestors(self.node_id)]
         section = "Rascunhos e textos" if node["section"] == "drafts" else "Manuscrito"
         self.crumbs.setText("  ›  ".join([section] + parts + [KIND_LABELS.get(node["kind"], "")]))
+
+    def _sequence(self) -> list[int]:
+        """Ordem de leitura dos textos do mesmo livro (ou da mesma seção), para anterior/próximo."""
+        from ...services.publication import book_of
+        book = book_of(self.p, self.node_id) if self.node_id else None
+        kinds = ("chapter", "scene", "text", "draft", "part")
+        if book:
+            ids = [book["id"]] + self.p.manuscript.descendant_ids(book["id"])
+            order = {nid: i for i, nid in enumerate(n.id for n in self.p.manuscript.flat())}
+            out = []
+            for i in sorted(ids, key=lambda x: order.get(x, 1e9)):
+                n = self.p.db.one("SELECT kind, trashed_at FROM nodes WHERE id = ?", (i,))
+                if n and n["kind"] in kinds and not n["trashed_at"] and i in order:
+                    out.append(i)
+            return out
+        return []
+
+    def step(self, delta: int) -> None:
+        seq = self._sequence()
+        if self.node_id in seq:
+            i = seq.index(self.node_id) + delta
+            if 0 <= i < len(seq):
+                self.ws.open(("node", seq[i]))
+
+    def _saved_state(self, state: str, text: str) -> None:
+        if self.isVisible():
+            self.saved.setText({"saved": "● Salvo", "dirty": "○ Editando…", "saving": "○ Salvando…",
+                                "error": "⚠ Erro ao salvar"}.get(state, text))
+            self.saved.setStyleSheet(f"color: {theme['danger']};" if state == "error" else "")
 
     def set_mode(self, mode: str) -> None:
         board = mode == "board" and self.node_kind == "chapter"
@@ -416,9 +476,10 @@ class DocumentView(QWidget):
         # em telas estreitas (1366×768 com os dois painéis) as ações ficam só com ícone e dica
         style = (Qt.ToolButtonStyle.ToolButtonIconOnly if self.width() < 900
                  else Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        for b in (self.organize_btn, self.read_btn, self.publish_btn):
+        for b in (self.organize_btn, self.read_btn):
             if b.toolButtonStyle() != style:
                 b.setToolButtonStyle(style)
+        self.words.setVisible(self.width() >= 760)
 
     def _place_focus_info(self) -> None:
         if self.focus_info.isVisible():

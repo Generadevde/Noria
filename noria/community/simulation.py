@@ -38,6 +38,7 @@ class AdvanceReport:
     groups: int = 0
     recommendations: int = 0
     sessions: int = 0
+    likes: int = 0
     notes: list[str] = field(default_factory=list)
 
     def summary(self) -> str:
@@ -57,6 +58,8 @@ class AdvanceReport:
             parts.append(f"{self.groups} movimentos em fã-clubes")
         if self.recommendations:
             parts.append(f"{self.recommendations} descobertas por indicação")
+        if self.likes:
+            parts.append(f"{self.likes} curtidas em comentários e mensagens")
         if self.sessions:
             parts.append(f"{self.sessions} entradas em leituras coletivas")
         return ", ".join(parts) + "."
@@ -210,6 +213,7 @@ def advance(store: CommunityStore, hours: float) -> AdvanceReport:
             for d in store.q("SELECT * FROM debates WHERE status = 'aberto'"):
                 if store.val("SELECT COUNT(*) FROM debate_arguments WHERE debate_uid = ?", (d["uid"],), 0):
                     culture._vote_debate(store, rng, d, sim0, sim1)
+        rep.likes = culture.like_step(store, rng, sim0, sim1)
         culture.recompute_iceberg(store)
         store.set_sim_time(sim1)
         store.log(sim1, "avanco", None, None, f"{hours:g} h · " + rep.summary())

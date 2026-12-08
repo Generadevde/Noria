@@ -41,14 +41,14 @@ def main(argv: list[str] | None = None) -> int:
     from .core.config import Config
     from .ui import fonts
     from .ui.icons import app_icon
-    from .ui.theme import theme
+    from .ui.theme import appearance_from, theme
 
     app.setApplicationVersion(__version__)
     fonts.load()
     app.setFont(fonts.ui_font(10))
     app.setWindowIcon(app_icon())
     config = Config()
-    theme.apply(config.get("theme", "dark"))
+    theme.configure(appearance_from(config))
 
     from .ui.main_window import MainWindow
     win = MainWindow(config)

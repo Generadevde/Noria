@@ -229,8 +229,9 @@ class MainWindow(QMainWindow):
         m.addAction(a)
         m.addSeparator()
         a = self._act("dark", "Tema escuro", lambda _c: self.toggle_theme(), None, "moon", True, False)
-        a.setChecked(self.config.get("theme", "dark") == "dark")
+        a.setChecked(theme.dark)
         m.addAction(a)
+        m.addAction(self._act("appearance", "Aparência e temas…", self.appearance, None, "palette", False, False))
         m.addSeparator()
         m.addAction(self._act("zoom_in", "Aumentar zoom do editor", lambda: self.ws.set_zoom(self.ws.zoom() + 10),
                               "Ctrl+=", "zoom-in"))
@@ -242,13 +243,14 @@ class MainWindow(QMainWindow):
         m.addAction(self._act("forward", "Avançar", lambda: self.ws.forward(), "Alt+Right", "arrow-right"))
         m.addSeparator()
         for i, (key, text, icon_name) in enumerate((("overview", "Painel do autor (visão geral)", "layout-dashboard"),
-                                                    ("manuscript", "Escrivaninha (manuscrito)", "feather"),
+                                                    ("manuscript", "Manuscritos", "book"),
                                                     ("encyclopedia", "Enciclopédia", "library"),
                                                     ("notes", "Notas", "sticky-note"),
                                                     ("timeline", "Cronologia", "calendar-range"),
                                                     ("gallery", "Galeria", "images"),
                                                     ("trash", "Lixeira", "trash-2")), start=1):
             m.addAction(self._act(f"go_{key}", text, lambda k=key: self.ws.on_activity(k), f"Ctrl+{i}", icon_name))
+        m.addAction(self._act("go_desk", "Escrivaninha", lambda: self.ws.open(("desk",)), "Alt+Home", "feather"))
         m.addAction(self._act("go_publications", "Publicações", lambda: self.ws.open_environment("publications"),
                               "Ctrl+8", "book-text"))
         m.addAction(self._act("go_community", "Comunidade simulada", lambda: self.ws.open_environment("community"),
@@ -808,10 +810,23 @@ class MainWindow(QMainWindow):
         import_text_files(self, self.ws)
 
     def toggle_theme(self) -> None:
-        new = "light" if theme.name == "dark" else "dark"
-        self.config.set("theme", new)
-        theme.apply(new)
-        self.actions["dark"].setChecked(new == "dark")
+        ap = dict(theme.appearance)
+        if theme.dark:
+            ap["_escuro"] = ap.get("escrita", "literario")
+            ap["escrita"] = ap.get("_claro") or "luz"
+        else:
+            ap["_claro"] = ap.get("escrita", "luz")
+            ap["escrita"] = ap.get("_escuro") or "literario"
+        theme.configure(ap)
+        self.config.set("aparencia", ap)
+        self.config.set("theme", "dark" if theme.dark else "light")
+        self.actions["dark"].setChecked(theme.dark)
+
+    def appearance(self) -> None:
+        from .dialogs.appearance import AppearanceDialog
+        from .widgets.common import exec_dialog
+        exec_dialog(AppearanceDialog(self, self.config))
+        self.actions["dark"].setChecked(theme.dark)
 
     def toggle_typewriter(self, checked: bool) -> None:
         self.config.set("typewriter", bool(checked))

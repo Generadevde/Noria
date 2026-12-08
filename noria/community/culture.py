@@ -646,3 +646,52 @@ def conversations(store: CommunityStore) -> list[dict]:
     return [dict(r) for r in store.q(
         "SELECT m.reader_uid, r.handle, r.name, MAX(m.sim_time) AS last, COUNT(*) AS n FROM messages m JOIN readers r ON "
         "r.uid = m.reader_uid GROUP BY m.reader_uid ORDER BY last DESC")]
+
+
+# ---- curtidas em comentários e mensagens (procedural, registradas uma a uma) ---------------------------------
+def like_step(store: CommunityStore, rng: random.Random, sim0: float, sim1: float) -> int:
+    """Quem leu o trecho (ou acompanha o tópico) pode curtir textos recentes. Ninguém curte o próprio texto."""
+    from .simulation import knowers
+    n = 0
+    hours = (sim1 - sim0) / 3600
+    base = 1 - math.exp(-(hours / 24) * 0.35)
+    since = sim1 - 4 * 86400
+    for c in store.q("SELECT uid, reader_uid, publication_uid, version_uid, anchor_block FROM comments WHERE status = "
+                     "'visivel' AND sim_time > ? AND sim_time <= ? ORDER BY sim_time", (since, sim1)):
+        pool = [r for r in knowers(store, c["publication_uid"], c["version_uid"], c["anchor_block"])
+                if r["uid"] != c["reader_uid"]]
+        rng.shuffle(pool)
+        for r in pool[:30]:
+            if rng.random() < base * (0.05 + r["traits"].get("entusiasmo", 50) / 900):
+                cur = store.x("INSERT OR IGNORE INTO reactions (target_uid, reader_uid, kind, sim_time) VALUES "
+                              "(?, ?, 'curtir', ?)", (c["uid"], r["uid"], sim0 + rng.random() * (sim1 - sim0)))
+                n += cur.rowcount
+    for p in store.q("SELECT p.uid, p.reader_uid, p.thread_uid FROM posts p WHERE p.status = 'visivel' AND "
+                     "p.sim_time > ? AND p.sim_time <= ?", (since, sim1)):
+        from .forum import eligible_readers
+        pool = [u for u in eligible_readers(store, p["thread_uid"]) if u != p["reader_uid"]]
+        rng.shuffle(pool)
+        for u in pool[:25]:
+            if rng.random() < base * 0.06:
+                cur = store.x("INSERT OR IGNORE INTO reactions (target_uid, reader_uid, kind, sim_time) VALUES "
+                              "(?, ?, 'curtir', ?)", (p["uid"], u, sim0 + rng.random() * (sim1 - sim0)))
+                n += cur.rowcount
+    return n
+
+
+def toggle_author_like(store: CommunityStore, target_uid: str) -> bool:
+    """Curtida do autor (participa como membro). Devolve o novo estado."""
+    if store.val("SELECT 1 FROM reactions WHERE target_uid = ? AND reader_uid = 'autor' AND kind = 'curtir'",
+                 (target_uid,)):
+        store.x("DELETE FROM reactions WHERE target_uid = ? AND reader_uid = 'autor' AND kind = 'curtir'", (target_uid,))
+        return False
+    store.x("INSERT OR IGNORE INTO reactions (target_uid, reader_uid, kind, sim_time, generator) VALUES "
+            "(?, 'autor', 'curtir', ?, 'autor')", (target_uid, store.sim_time()))
+    return True
+
+
+def likes(store: CommunityStore, target_uid: str) -> tuple[int, bool]:
+    n = int(store.val("SELECT COUNT(*) FROM reactions WHERE target_uid = ? AND kind = 'curtir'", (target_uid,), 0))
+    mine = bool(store.val("SELECT 1 FROM reactions WHERE target_uid = ? AND reader_uid = 'autor' AND kind = 'curtir'",
+                          (target_uid,)))
+    return n, mine
