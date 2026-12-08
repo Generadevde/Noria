@@ -553,7 +553,7 @@ class Workspace(QWidget):
             ref = ("overview",)
         if name_of_view(v) != "document":
             self.bottom.set_counts("")
-        self._set_mode("community" if kind == "community" else "desk" if kind == "desk" else None)
+        self._set_mode("community" if kind == "community" else kind if kind in ("desk", "reader") else None)
         v.load(ref, **kw)
         changed = self.center.currentWidget() is not v or tuple(self.current) != ref
         self.center.setCurrentWidget(v)

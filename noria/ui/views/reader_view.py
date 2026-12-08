@@ -62,7 +62,7 @@ class ReaderWidget(QWidget):
         st = self.style_
         bg = st.bg_color or theme["editor_bg"]
         fg = st.text_color or theme["editor_text"]
-        self.browser.setStyleSheet(f"QTextBrowser {{ background: {bg}; color: {fg}; border: none; }}")
+        self.browser.setStyleSheet(f"QTextBrowser {{ background: {bg}; color: {fg}; border: none; border-radius: 0; }}")
         self._margins()
 
     def _margins(self) -> None:
@@ -176,6 +176,17 @@ class ReaderView(QWidget):
             z = IconButton(icon_name, tip)
             z.clicked.connect(lambda _=False, d=delta: self._zoom(d))
             hl.addWidget(z)
+        from PySide6.QtWidgets import QMenu, QToolButton
+        aa = QToolButton()
+        aa.setText("Aa")
+        aa.setToolTip("Tema da página: papel, sépia, noturno ou claro")
+        aa.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu = QMenu(aa)
+        from ..theme import READING_THEMES
+        for key, rt in READING_THEMES.items():
+            menu.addAction(rt["label"], lambda k=key: self._reading_theme(k))
+        aa.setMenu(menu)
+        hl.addWidget(aa)
         self.toc_btn = IconButton("list-tree", "Mostrar/ocultar sumário", checkable=True)
         self.toc_btn.setChecked(True)
         self.toc_btn.toggled.connect(lambda on: self.reader.toc.setVisible(on and self.reader.toc.count() > 1))
@@ -187,20 +198,45 @@ class ReaderView(QWidget):
         self.reader = ReaderWidget(self)
         self.reader.positionChanged.connect(self._save_pos)
         lay.addWidget(self.reader, 1)
+        theme.changed.connect(self._retheme_reading)
+
+    def _reading_theme(self, key: str) -> None:
+        ap = dict(theme.appearance)
+        ap["leitura"] = key
+        self.ws.config.set("aparencia", ap)
+        theme.configure(ap)
 
     def load(self, ref, **_kw) -> None:
         self.node_id = int(ref[1])
         node = self.p.manuscript.get(self.node_id)
         if not node:
             return
-        st = self.ws.editor_style()
-        st.zoom = self.zoom
+        st = self.reading_style()
         self.reader.set_style(st)
         self.reader.set_sections(self.sections_for(self.node_id))
         self.crumbs.setText(f"Modo leitura  ›  {node['title']}  ·  texto privado (rascunho atual)")
         pos = (self.p.setting("reading_pos") or {}).get(str(self.node_id))
         QTimer.singleShot(0, self, lambda: self.reader.set_fraction(float(pos or 0)))
         self.reader.browser.setFocus()
+
+    def reading_style(self):
+        """Página de livro: tema de leitura (papel, sépia, noturno, claro), fonte e coluna da aparência."""
+        st = self.ws.editor_style()
+        st.zoom = self.zoom
+        rt = theme.reading()
+        ap = theme.appearance
+        st.font = ap.get("fonte_leitura") or st.font
+        st.size = float(ap.get("tamanho_leitura", st.size))
+        st.width = int(ap.get("largura_leitura", st.width))
+        st.bg_color, st.text_color = rt["page"], rt["text"]
+        st.line_height = min(st.line_height, 150)
+        st.align = "justify"
+        st.page_mode = False
+        return st
+
+    def _retheme_reading(self) -> None:
+        if self.isVisible() and getattr(self, "node_id", None):
+            self.load(("reader", self.node_id))
 
     def sections_for(self, node_id: int) -> list[tuple[object, str, int, str]]:
         m = self.p.manuscript

@@ -58,6 +58,18 @@ def main(argv: list[str] | None = None) -> int:
     args = [a for a in argv[1:] if not a.startswith("-")]
     if args:
         QTimer.singleShot(0, lambda: win.open_project(args[0]))
+    elif config.get("abrir_na_escrivaninha", True):
+        # a Escrivaninha é a porta de entrada: reabre o último projeto direto nela
+        from pathlib import Path as _P
+        recent = [r for r in config.get("recent", []) if r.get("path") and _P(r["path"]).exists()]
+
+        def _reopen() -> None:
+            if win.project is None and recent:
+                win.open_project(recent[0]["path"])
+                if win.ws is not None:
+                    win.ws.open(("desk",))
+        if recent:
+            QTimer.singleShot(0, _reopen)
 
     # encerramento pelo sistema (desligar, logout): fecha salvando
     def _graceful(*_a) -> None:

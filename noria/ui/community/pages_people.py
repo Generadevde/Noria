@@ -266,11 +266,12 @@ class PeopleMixin:
                              f"border-top-left-radius: 14px; border-top-right-radius: 14px;")
         card.lay.addWidget(banner)
         inner = QHBoxLayout()
-        inner.setContentsMargins(20, 0, 20, 0)
+        inner.setContentsMargins(124, 0, 20, 0)
         inner.setSpacing(16)
-        av = avatar_for(p, 84)
-        av.setStyleSheet("margin-top: -44px;")
-        inner.addWidget(av, 0, Qt.AlignmentFlag.AlignTop)
+        av = avatar_for(p, 88)
+        av.setParent(card)
+        av.move(24, 48)
+        av.raise_()
         col = QVBoxLayout()
         col.setSpacing(3)
         col.addWidget(label(p["name"], "h1"))
@@ -288,7 +289,9 @@ class PeopleMixin:
         for a in actions:
             inner.addWidget(pbutton(a[0], a[1], a[2], a[3], env=ENV), 0, Qt.AlignmentFlag.AlignTop)
         card.lay.addLayout(inner)
+        card.setMinimumHeight(190)
         self.pg.add(card)
+        av.show()
 
     def page_leitor(self, s) -> None:
         d = popm.reader(s, self.arg)

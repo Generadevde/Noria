@@ -26,7 +26,8 @@ from ..core.text import count_words, now_iso
 
 EXT_KEY = "ext.publicacao"
 EXT_VERSION = 1
-KINDS = {"capitulo": "Capítulo", "conto": "Conto", "extra": "Extra", "parte": "Parte", "livro": "Livro",
+KINDS = {"capitulo": "Capítulo", "prologo": "Prólogo", "epilogo": "Epílogo", "conto": "Conto",
+         "texto_livre": "Texto livre", "extra": "Extra", "parte": "Parte", "livro": "Livro completo",
          "anuncio": "Anúncio"}
 STATUS_LABELS = {"preparada": "Na fila (não publicada)", "publicada": "Publicada", "arquivada": "Arquivada",
                  "retirada": "Retirada de circulação", "cancelada": "Cancelada"}

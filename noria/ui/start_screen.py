@@ -28,10 +28,14 @@ class ProjectCard(QFrame):
         lay = QHBoxLayout(self)
         lay.setContentsMargins(12, 12, 12, 12)
         lay.setSpacing(12)
-        img = RoundedImage(62, 92, 6, "book")
         cover = info.get("cover") or info.get("ident")
         if cover and Path(cover).exists():
+            img = RoundedImage(62, 92, 6, "book")
             img.set_path(cover)
+        else:  # sem capa: uma capa tipográfica gerada do nome (nunca imagem inventada de terceiros)
+            from .kit import Cover, seed_of
+            name_ = info.get("name") or Path(info["path"]).name
+            img = Cover(name_, info.get("genre", ""), seed_of(name_, name_), 62)
         img.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         lay.addWidget(img)
         col = QVBoxLayout()
