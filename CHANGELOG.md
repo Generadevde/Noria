@@ -15,7 +15,11 @@ Detalhes e o que ainda falta: [docs/vivo/](docs/vivo/README.md).
   nomes do universo aceitos; dicionário pt-BR (VERO) com um clique numa versão fixa conferida por SHA-256; F7.
 - **Teste da IA com os seus capítulos**: ~11 textos pelo caminho real numa cópia descartável, com tempos, motivos de
   recusa e relatório com campos de nota.
-- Mensagens longas na barra inferior terminam em “…” (texto inteiro na dica); “Quadro de cenas” sem “(0)”.
+- Mensagens longas na barra inferior terminam em “…” (texto inteiro na dica); o botão do quadro de cenas virou
+  “Cenas” (com o número só quando há cenas).
+- Janelas pequenas ou pela metade da tela (até 1024×600): cabeçalho do editor e da comunidade se compactam (Publicar,
+  ← Escrivaninha e “Simulada · offline” nunca somem), ações da Escrivaninha descem para baixo do cartão, sem rolagem
+  lateral; porcentagem de leitura não fica mais cortada.
 
 ### Reformulação visual e de navegação (07/12/2026)
 - **Temas centralizados**: Literário, Nebulosa, Biblioteca clássica, Noturno, Luz, Sépia e Personalizado; um tema

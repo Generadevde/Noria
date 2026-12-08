@@ -426,7 +426,7 @@ class Meter(QWidget):
         self.text = text
         self.tone = tone
         self.bar_h = height
-        self.setMinimumHeight(max(height, 16 if text else height))
+        self.setMinimumHeight(max(height, self.fontMetrics().height() + 2 if text else height))
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
     def paintEvent(self, _e) -> None:  # noqa: N802

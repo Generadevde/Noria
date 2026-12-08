@@ -85,7 +85,7 @@ class ReadingMixin:
         fl.setContentsMargins(12, 6, 12, 6)
         self.r_prev = pbutton("Anterior", "ghost", "chevron-left", lambda: self._step_chapter(-1), env=ENV)
         fl.addWidget(self.r_prev)
-        self.r_meter = Meter(0, "", height=5)
+        self.r_meter = Meter(0, "0%", height=5)  # com texto desde o início: altura certa para o número
         fl.addWidget(self.r_meter, 1)
         self.r_hint = label("", "small")
         fl.addWidget(self.r_hint)

@@ -70,7 +70,7 @@ def main() -> int:
     m.save_content(ch2, "<p>As letras se moviam quando ninguém olhava.</p>", "As letras se moviam quando ninguém olhava.")
     from noria.services import publication as pub
     wid = pub.create_work(p, "A Biblioteca Esquecida", book)
-    vid = pub.publish_new(p, wid, pub.compose(p, ch), note="Primeiro capítulo!")
+    pub.publish_new(p, wid, pub.compose(p, ch), note="Primeiro capítulo!")
     pub.prepare(p, wid, pub.compose(p, ch2))
     from noria.services import community_link as cl
     cl.set_project_enabled(p, True)

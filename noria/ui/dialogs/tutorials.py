@@ -148,7 +148,7 @@ TUTORIALS: list[Tutorial] = [
              lambda m: m.ws.panels.get("manuscript")),
         Step("Página do livro", "Ao abrir um livro você vê autor, subtítulo, estatísticas, sinopse e os capítulos "
              "como <b>cartões</b>. Arraste os cartões para mudar a ordem.", lambda m: m.ws.center, _open_book),
-        Step("Quadro de cenas", "Num capítulo com cenas, o botão <b>Quadro de cenas</b> mostra as cenas como cartões "
+        Step("Quadro de cenas", "Num capítulo com cenas, o botão <b>Cenas</b> mostra as cenas como cartões "
              "com sinopse — ótimo para planejar.", lambda m: _doc_attr(m, "header"), _open_chapter),
         Step("Propriedades", "Sinopse, estado (ideia, rascunho, revisão…), etiqueta de cor, meta de palavras e se o "
              "item entra na exportação.", lambda m: m.ws.inspector),

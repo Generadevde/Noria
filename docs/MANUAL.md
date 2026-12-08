@@ -45,7 +45,7 @@
 - **Arraste** itens na árvore para reorganizar (o programa só deixa soltar onde faz sentido). Ctrl+↑/↓ também move.
 - Botão direito: criar dentro/abaixo, renomear (F2), duplicar, estado, etiqueta de cor, converter, exportar, lixeira.
 - Ao abrir um livro, parte ou pasta: dados, estatísticas, sinopse e **quadro de cartões** do conteúdo
-  (arraste os cartões para reordenar). Num capítulo com cenas, o botão **Quadro de cenas** faz o mesmo.
+  (arraste os cartões para reordenar). Num capítulo com cenas, o botão **Cenas** (quadro de cenas) faz o mesmo.
 - **Importar texto** (Arquivo): .docx, .odt, .md, .txt ou .html como rascunhos, capítulos de um livro ou cenas de
   um capítulo. Com “dividir pelos títulos”, um arquivo com vários capítulos vira vários itens.
 

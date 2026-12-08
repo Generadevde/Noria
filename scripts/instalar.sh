@@ -29,6 +29,10 @@ if command -v dpkg >/dev/null 2>&1; then
              libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libegl1 libfontconfig1; do
     dpkg -s "$pkg" >/dev/null 2>&1 || need+=("$pkg")
   done
+  # corretor ortográfico (o Linux Mint já traz; sem ele, o corretor só fica desligado)
+  if ! ldconfig -p 2>/dev/null | grep -q 'libhunspell'; then
+    apt-cache show libhunspell-1.7-0 >/dev/null 2>&1 && need+=("libhunspell-1.7-0")
+  fi
 fi
 if [ ${#need[@]} -gt 0 ] && [ -z "${NORIA_SKIP_APT:-}" ]; then
   echo "    Faltam: ${need[*]}"

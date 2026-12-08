@@ -61,7 +61,8 @@ class DocumentView(QWidget):
         self.mode_text = QToolButton()
         self.mode_text.setText("Texto")
         self.mode_board = QToolButton()
-        self.mode_board.setText("Quadro de cenas")
+        self.mode_board.setText("Cenas")
+        self.mode_board.setToolTip("Quadro de cenas: as cenas deste capítulo como cartões (arraste para reordenar)")
         for btn in (self.mode_text, self.mode_board):
             btn.setCheckable(True)
             btn.setProperty("kind", "text")
@@ -224,8 +225,8 @@ class DocumentView(QWidget):
         idx = seq.index(nid) if nid in seq else -1
         self.prev_btn.setEnabled(idx > 0)
         self.next_btn.setEnabled(0 <= idx < len(seq) - 1)
-        self.prev_btn.setVisible(bool(seq))
-        self.next_btn.setVisible(bool(seq))
+        self._has_seq = bool(seq)
+        self._responsive()
         self.universe_btn.setChecked(self.ws.inspector.isVisible())
         pos = self.cursor_pos.get(nid)
         saved = None
@@ -316,7 +317,7 @@ class DocumentView(QWidget):
             infos.append({"id": c["id"], "title": c["title"], "kind": c["kind"], "synopsis": c["synopsis"],
                           "words": c["word_count"], "status": c["status"], "label_color": c["label_color"]})
         self.board.set_items(infos, "Nova cena")
-        self.mode_board.setText(f"Quadro de cenas ({len(infos)})" if infos else "Quadro de cenas")
+        self.mode_board.setText(f"Cenas ({len(infos)})" if infos else "Cenas")
 
     def _add_scene(self) -> None:
         if self.node_id is not None:
@@ -473,13 +474,27 @@ class DocumentView(QWidget):
     def resizeEvent(self, e) -> None:  # noqa: N802
         super().resizeEvent(e)
         self._place_focus_info()
-        # em telas estreitas (1366×768 com os dois painéis) as ações ficam só com ícone e dica
-        style = (Qt.ToolButtonStyle.ToolButtonIconOnly if self.width() < 900
-                 else Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self._responsive()
+
+    def _responsive(self) -> None:
+        """Em espaço apertado (tela pequena, janela pela metade, dois painéis abertos) o cabeçalho perde primeiro o
+        que tem outro caminho (contagem na barra de baixo, Organizar e Ler nos menus); “Publicar” nunca é espremido."""
+        w = self.width()
+        style = (Qt.ToolButtonStyle.ToolButtonIconOnly if w < 900 else Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         for b in (self.organize_btn, self.read_btn):
             if b.toolButtonStyle() != style:
                 b.setToolButtonStyle(style)
-        self.words.setVisible(self.width() >= 760)
+        self.words.setVisible(w >= 760)
+        self.saved.setVisible(w >= 680)
+        self.organize_btn.setVisible(w >= 560)
+        self.read_btn.setVisible(w >= 560)
+        seq = getattr(self, "_has_seq", False)
+        self.prev_btn.setVisible(seq and w >= 500)
+        self.next_btn.setVisible(seq and w >= 500)
+        text = "Publicar" if w >= 600 else ""
+        if self.publish_btn.text() != text:
+            self.publish_btn.setText(text)
+        self.publish_btn.setMinimumWidth(self.publish_btn.sizeHint().width())
 
     def _place_focus_info(self) -> None:
         if self.focus_info.isVisible():
@@ -537,7 +552,7 @@ class DocumentView(QWidget):
                 self._fill_board()
             elif self.node_kind == "chapter":
                 n = len(self.p.manuscript.children(self.node_id))
-                self.mode_board.setText(f"Quadro de cenas ({n})" if n else "Quadro de cenas")
+                self.mode_board.setText(f"Cenas ({n})" if n else "Cenas")
         elif topic == "settings" and data.get("key") in ("editor", "separator"):
             self.apply_editor_style()
             self._style_title_row()

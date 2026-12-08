@@ -10,7 +10,6 @@ from noria.community.provider import LocalProvider, ProviderConfig, ProviderErro
 from noria.community.store import CommunityStore
 from noria.services import community_link as cl
 from noria.services import publication as pub
-from noria.services import richtext
 
 from fake_provider import DownProvider, FakeProvider
 

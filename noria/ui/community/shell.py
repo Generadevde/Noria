@@ -280,6 +280,7 @@ class CommunityView(PagesMixin, TalkMixin, EventsMixin, PeopleMixin, CultureMore
         brand = QLabel("Comunidade")
         brand.setProperty("role", "h3")
         lay.addWidget(brand)
+        self.brand = brand
         self.sim_chip = chip("Simulada · offline", "accent", "Leitores fictícios, gerados e simulados neste computador. "
                              "Não são pessoas reais e nada vai para a internet.")
         lay.addWidget(self.sim_chip)
@@ -435,13 +436,15 @@ class CommunityView(PagesMixin, TalkMixin, EventsMixin, PeopleMixin, CultureMore
     def refresh(self, keep_scroll: bool = False) -> None:
         s = self.ensure_store()
         c = s.clock()
-        self.clock_btn.setText(f"{when(c['sim_time'])} · {'pausada' if c['paused'] else 'ativa'}")
-        self.pause_btn.setText("Retomar" if c["paused"] else "Pausar")
+        self._top_texts = {"clock": f"{when(c['sim_time'])} · {'pausada' if c['paused'] else 'ativa'}",
+                           "pause": "Retomar" if c["paused"] else "Pausar"}
         self.pause_btn.setIcon(ic("play" if c["paused"] else "pause"))
         self.adv.setEnabled(not c["paused"] and self._adv_worker is None)
         n_jobs = len(gen.pending(s))
         busy = self.worker is not None
-        self.gen_btn.setText("Parar" if busy else f"Gerar textos ({n_jobs})")
+        self._top_texts["gen"] = "Parar" if busy else f"Gerar textos ({n_jobs})"
+        self._top_texts["gen_short"] = "" if busy else str(n_jobs)
+        self._compact_top()
         self.gen_btn.setEnabled(busy or (n_jobs > 0 and not c["paused"]))
         self.gen_btn.setVisible(busy or n_jobs > 0)
         works = s.works()
@@ -628,7 +631,10 @@ class CommunityView(PagesMixin, TalkMixin, EventsMixin, PeopleMixin, CultureMore
         self.bar.setRange(0, max(1, n))
         self.bar.setValue(i)
         if msg:
-            self.gen_btn.setText(f"Parar · {i + 1}/{n}" if n else "Parar")
+            if getattr(self, "_top_texts", None):
+                self._top_texts["gen"] = f"Parar · {i + 1}/{n}" if n else "Parar"
+                self._top_texts["gen_short"] = f"{i + 1}/{n}" if n else ""
+                self._compact_top()
             self.ws.bottom.show_message(f"Comunidade: {msg} ({i + 1}/{n})", 60000)
 
     def _gen_done(self, res: dict) -> None:
@@ -737,8 +743,29 @@ class CommunityView(PagesMixin, TalkMixin, EventsMixin, PeopleMixin, CultureMore
         except ValueError:
             return set()
 
+    def _compact_top(self) -> None:
+        """Cabeçalho em telas estreitas (ou janela pela metade): os botões ficam só com ícone e a dica diz o
+        resto; “← Escrivaninha” e o selo “Simulada · offline” nunca somem nem são cortados."""
+        t = getattr(self, "_top_texts", None)
+        if not t:
+            return
+        w = self.width()
+        tight, tighter = w < 1280, w < 1080
+        self.clock_btn.setText("" if tight else t["clock"])
+        self.clock_btn.setToolTip(f"Simulação ({t['clock']}): relógio, ritmo, população, IA e fila")
+        self.pause_btn.setText("" if tight else t["pause"])
+        self.pause_btn.setToolTip(f"{t['pause']} a comunidade")
+        self.gen_btn.setText(t["gen_short"] if tight else t["gen"])
+        self.adv.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly if tight
+                                    else Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.brand.setVisible(not tighter)
+        self.search.setMinimumWidth(110 if tighter else 160)
+        for b in (self.back_btn, self.sim_chip):
+            b.setMinimumWidth(b.sizeHint().width())
+
     def resizeEvent(self, e) -> None:  # noqa: N802
         super().resizeEvent(e)
+        self._compact_top()
         # páginas com coluna lateral se refazem quando a largura cruza o limite (ex.: ao abrir ou maximizar)
         built = getattr(self, "_built_wide", None)
         if built is not None and built != self.wide() and self.stack.currentWidget() is self.pg:

@@ -374,7 +374,7 @@ class Workspace(QWidget):
         if self._nav_pref is not None:
             return
         left, right, w = self.left.isVisible(), self.inspector.isVisible(), self.width()
-        want = (left and right and w < 1560) or ((left or right) and w < 1180)
+        want = (left and right and w < 1560) or ((left or right) and w < 1180) or w < 1100
         if want != self.activity.compact:
             self.activity.set_compact(want)
 

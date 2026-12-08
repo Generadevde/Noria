@@ -94,10 +94,10 @@ class ContainerView(QWidget):
         self.goal_bar = QProgressBar()
         self.goal_bar.setTextVisible(False)
         self.goal_bar.setFixedWidth(180)
+        self.goal_label.setWordWrap(True)  # em área estreita quebra a linha em vez de criar rolagem lateral
         goal_box.addWidget(self.goal_label)
         goal_box.addWidget(self.goal_bar)
-        stats.addLayout(goal_box)
-        stats.addStretch(1)
+        stats.addLayout(goal_box, 1)
         lay.addSpacing(6)
         lay.addLayout(stats)
         lay.addSpacing(8)

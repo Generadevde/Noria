@@ -73,6 +73,23 @@ class DeskView(QWidget):
     def load(self, ref, **_kw) -> None:
         self.refresh()
 
+    def resizeEvent(self, e) -> None:  # noqa: N802
+        super().resizeEvent(e)
+        self._reflow()
+
+    def _reflow(self) -> None:
+        """Área estreita (tela pequena ou janela pela metade): as ações rápidas descem para baixo do cartão."""
+        from PySide6.QtWidgets import QBoxLayout
+        box = getattr(self, "_hero_box", None)
+        if box is None:
+            return
+        try:
+            want = QBoxLayout.Direction.TopToBottom if self.width() < 900 else QBoxLayout.Direction.LeftToRight
+            if box.direction() != want:
+                box.setDirection(want)
+        except RuntimeError:  # layout já descartado numa reconstrução
+            self._hero_box = None
+
     # ---- montagem ------------------------------------------------------------------------------
     def refresh(self) -> None:
         self.page.clear()
@@ -158,6 +175,8 @@ class DeskView(QWidget):
         gw.setLayout(grid)
         hero.addWidget(gw, 6)
         self.page.add_layout(hero)
+        self._hero_box = hero
+        self._reflow()
 
     def _draft_menu(self) -> None:
         free = desk.free_texts(self.p)

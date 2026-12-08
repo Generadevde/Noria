@@ -3,7 +3,6 @@
 Cobre os testes de aceitação T02 (escrita livre sem projeto) e T03 (converter rascunho sem perder nada)."""
 import pytest
 from PySide6.QtCore import QEventLoop, Qt, QTimer
-from PySide6.QtGui import QTextCursor
 from PySide6.QtTest import QTest
 
 from noria.services import desk, richtext

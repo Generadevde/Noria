@@ -283,3 +283,34 @@ def test_appearance_dialog_saves_and_cancel_restores(main, tmp_path):  # noqa: F
     saved = main.config.get("aparencia")
     assert saved["comunidade"] == "noturno" and saved["leitura"] == "sepia"
     assert json.dumps(saved)  # salvo nas preferências
+
+
+def test_small_window_keeps_essentials_without_side_scroll(main, tmp_path):  # noqa: F811
+    """Janela pequena ou pela metade da tela (1024×600): nada de rolagem lateral nas telas principais; “Publicar”,
+    “← Escrivaninha” e o selo “Simulada · offline” continuam visíveis e inteiros."""
+    from PySide6.QtWidgets import QAbstractScrollArea, QScrollArea
+    ws, ch, _ch2 = _project(main, tmp_path, community=True)
+    main.resize(1024, 600)
+    pump(80)
+    b = main.ws.project.manuscript.books()[0]["id"]
+    for ref in (("desk",), ("node", ch), ("node", b), ("publications",), ("community", "inicio"),
+                ("community", "obras"), ("community", "rankings")):
+        ws.open(ref)
+        pump(60)
+        for sa in ws.current_view().findChildren(QAbstractScrollArea):
+            if type(sa) is QScrollArea and sa.isVisible():
+                assert sa.horizontalScrollBar().maximum() <= 4, (ref, sa.horizontalScrollBar().maximum())
+        if ref[0] == "node" and ref[1] == ch:
+            v = ws.current_view()
+            assert v.publish_btn.isVisible() and v.publish_btn.width() >= v.publish_btn.sizeHint().width()
+        if ref == ("community", "inicio"):
+            v = ws.current_view()
+            assert v.back_btn.isVisible() and v.back_btn.width() >= v.back_btn.sizeHint().width()
+            assert v.sim_chip.isVisible() and "offline" in v.sim_chip.text()
+            assert v.sim_chip.width() >= v.sim_chip.sizeHint().width()
+            assert "Simulação" in v.clock_btn.toolTip()  # relógio só com ícone, mas a dica diz a data
+    main.resize(1366, 740)
+    pump(60)
+    ws.open(("community", "inicio"))
+    pump(60)
+    assert ws.current_view().clock_btn.text()  # com espaço, o relógio volta a mostrar a data
