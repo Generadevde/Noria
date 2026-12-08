@@ -312,8 +312,9 @@ class Workspace(QWidget):
         sizes = self.config.get("window", {}).get("splitter")
         total = max(self.width(), 1200)
         if not sizes or len(sizes) != 3:
-            left = 250 if total < 1500 else 280
-            right = 270 if total < 1500 else 310
+            k = min(1.25, theme.scale())  # letras maiores pedem painéis um pouco mais largos
+            left = int((250 if total < 1500 else 280) * k)
+            right = int((270 if total < 1500 else 310) * k)
             sizes = [left, total - left - right, right]
         self.splitter.setSizes(sizes)
         win = self.config.get("window", {})
@@ -373,7 +374,7 @@ class Workspace(QWidget):
         """Sem preferência do autor, a barra geral se recolhe sozinha quando o espaço aperta."""
         if self._nav_pref is not None:
             return
-        left, right, w = self.left.isVisible(), self.inspector.isVisible(), self.width()
+        left, right, w = self.left.isVisible(), self.inspector.isVisible(), self.width() / theme.scale()
         want = (left and right and w < 1560) or ((left or right) and w < 1180) or w < 1100
         if want != self.activity.compact:
             self.activity.set_compact(want)

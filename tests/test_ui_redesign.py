@@ -289,6 +289,9 @@ def test_small_window_keeps_essentials_without_side_scroll(main, tmp_path):  # n
     """Janela pequena ou pela metade da tela (1024×600): nada de rolagem lateral nas telas principais; “Publicar”,
     “← Escrivaninha” e o selo “Simulada · offline” continuam visíveis e inteiros."""
     from PySide6.QtWidgets import QAbstractScrollArea, QScrollArea
+
+    from noria.ui.theme import theme
+    theme.configure({})  # escala 100% (outros testes mudam a aparência)
     ws, ch, _ch2 = _project(main, tmp_path, community=True)
     main.resize(1024, 600)
     pump(80)
@@ -309,7 +312,7 @@ def test_small_window_keeps_essentials_without_side_scroll(main, tmp_path):  # n
             assert v.sim_chip.isVisible() and "offline" in v.sim_chip.text()
             assert v.sim_chip.width() >= v.sim_chip.sizeHint().width()
             assert "Simulação" in v.clock_btn.toolTip()  # relógio só com ícone, mas a dica diz a data
-    main.resize(1366, 740)
+    main.resize(1600, 900)
     pump(60)
     ws.open(("community", "inicio"))
     pump(60)

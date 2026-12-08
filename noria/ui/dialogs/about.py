@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QVBoxLayout
 
 from ... import __version__
 from .. import icons
+from ..theme import theme
 from ..widgets import button
 from .simple import text_dialog
 from ..widgets.common import exec_dialog
@@ -65,7 +66,7 @@ def show_about(parent) -> None:
     top.addWidget(logo)
     col = QVBoxLayout()
     t = QLabel("NÓRIA")
-    t.setStyleSheet("font-family: 'Literata'; font-size: 24pt; letter-spacing: 4px;")
+    t.setStyleSheet(f"font-family: 'Literata'; font-size: {24 * theme.scale():.1f}pt; letter-spacing: 4px;")
     col.addWidget(t)
     v = QLabel(f"Estúdio de escrita e criação literária · versão {__version__}")
     v.setProperty("role", "muted")

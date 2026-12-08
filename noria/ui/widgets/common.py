@@ -175,7 +175,7 @@ class Collapsible(QWidget):
         self.label.setFlat(True)
         self.label.setCursor(Qt.CursorShape.PointingHandCursor)
         self.label.setStyleSheet("QPushButton { background: transparent; border: none; padding: 0; text-align: left;"
-                                 f" color: {theme['muted']}; font-size: 8pt; font-weight: 600; letter-spacing: 1px; }}")
+                                 f" color: {theme['muted']}; font-size: {8 * theme.scale():.1f}pt; font-weight: 600; letter-spacing: 1px; }}")
         theme.changed.connect(self._restyle)
         self.label.clicked.connect(self.toggle)
         hl.addWidget(self.arrow)
@@ -195,7 +195,7 @@ class Collapsible(QWidget):
 
     def _restyle(self) -> None:
         self.label.setStyleSheet("QPushButton { background: transparent; border: none; padding: 0; text-align: left;"
-                                 f" color: {theme['muted']}; font-size: 8pt; font-weight: 600; letter-spacing: 1px; }}")
+                                 f" color: {theme['muted']}; font-size: {8 * theme.scale():.1f}pt; font-weight: 600; letter-spacing: 1px; }}")
 
     def add_action(self, icon_name: str, tooltip: str, slot: Callable) -> IconButton:
         b = IconButton(icon_name, tooltip, size=14)

@@ -749,7 +749,7 @@ class CommunityView(PagesMixin, TalkMixin, EventsMixin, PeopleMixin, CultureMore
         t = getattr(self, "_top_texts", None)
         if not t:
             return
-        w = self.width()
+        w = self.width() / theme.scale()  # com letras maiores, compacta mais cedo
         tight, tighter = w < 1280, w < 1080
         self.clock_btn.setText("" if tight else t["clock"])
         self.clock_btn.setToolTip(f"Simulação ({t['clock']}): relógio, ritmo, população, IA e fila")

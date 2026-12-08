@@ -84,7 +84,8 @@ class DeskView(QWidget):
         if box is None:
             return
         try:
-            want = QBoxLayout.Direction.TopToBottom if self.width() < 900 else QBoxLayout.Direction.LeftToRight
+            want = (QBoxLayout.Direction.TopToBottom if self.width() / theme.scale() < 900
+                    else QBoxLayout.Direction.LeftToRight)
             if box.direction() != want:
                 box.setDirection(want)
         except RuntimeError:  # layout já descartado numa reconstrução

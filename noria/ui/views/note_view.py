@@ -80,7 +80,7 @@ class NoteView(QWidget):
     def _style(self) -> None:
         st = self._style_obj()
         bg = st.bg_color or theme["editor_bg"]
-        self.title_row.setStyleSheet(f"QWidget {{ background: {bg}; }} QLineEdit {{ font-size: 18pt; "
+        self.title_row.setStyleSheet(f"QWidget {{ background: {bg}; }} QLineEdit {{ font-size: {18 * theme.scale():.1f}pt; "
                                      f"color: {st.text_color or theme['text']}; }}")
 
     def load(self, ref, new: bool = False, **_kw) -> None:

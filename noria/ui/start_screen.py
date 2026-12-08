@@ -48,12 +48,12 @@ class ProjectCard(QFrame):
             col.addWidget(badge)
         name = QLabel(info.get("name") or Path(info["path"]).name)
         name.setWordWrap(True)
-        name.setStyleSheet("font-family: 'Literata'; font-size: 11.5pt;")
+        name.setStyleSheet(f"font-family: 'Literata'; font-size: {11.5 * theme.scale():.1f}pt;")
         col.addWidget(name)
         if info.get("genre"):
             g = QLabel(info["genre"])
             g.setProperty("role", "accent")
-            g.setStyleSheet("font-size: 8.5pt;")
+            g.setStyleSheet(f"font-size: {8.5 * theme.scale():.1f}pt;")
             col.addWidget(g)
         col.addStretch(1)
         meta = QLabel(f"{format_int(int(info.get('words') or 0))} palavras\n"
@@ -96,7 +96,7 @@ class StartScreen(QWidget):
         sl.addWidget(self.logo)
         sl.addSpacing(6)
         title = QLabel("NÓRIA")
-        title.setStyleSheet("font-family: 'Literata'; font-size: 30pt; letter-spacing: 6px;")
+        title.setStyleSheet(f"font-family: 'Literata'; font-size: {30 * theme.scale():.1f}pt; letter-spacing: 6px;")
         sl.addWidget(title)
         tag = QLabel("Estúdio de escrita e criação literária")
         tag.setProperty("role", "muted")

@@ -50,7 +50,7 @@ class ResultWidget(QWidget):
             sn = QLabel(_mark(snippet, hl))
             sn.setTextFormat(Qt.TextFormat.RichText)
             sn.setWordWrap(True)
-            sn.setStyleSheet(f"color: {theme['text2']}; font-size: 8.5pt;")
+            sn.setStyleSheet(f"color: {theme['text2']}; font-size: {8.5 * theme.scale():.1f}pt;")
             col.addWidget(sn)
         col.addStretch(1)
         lay.addLayout(col, 1)

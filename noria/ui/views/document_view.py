@@ -457,7 +457,7 @@ class DocumentView(QWidget):
             bg = (c.darker(118) if c.lightness() > 128 else c.darker(135)).name()
         self.title_row.setStyleSheet(f"QWidget {{ background: {bg}; }} QLineEdit {{ color: {fg}; "
                                      f"font-family: '{st.font if st else 'Literata'}'; }}")
-        self.focus_info.setStyleSheet(f"color: {theme['editor_muted']}; background: transparent; font-size: 9pt;")
+        self.focus_info.setStyleSheet(f"color: {theme['editor_muted']}; background: transparent; font-size: {9 * theme.scale():.1f}pt;")
 
     def eventFilter(self, obj, ev) -> bool:  # noqa: N802
         if obj is self.editor and ev.type() == QEvent.Type.Resize:
@@ -479,7 +479,7 @@ class DocumentView(QWidget):
     def _responsive(self) -> None:
         """Em espaço apertado (tela pequena, janela pela metade, dois painéis abertos) o cabeçalho perde primeiro o
         que tem outro caminho (contagem na barra de baixo, Organizar e Ler nos menus); “Publicar” nunca é espremido."""
-        w = self.width()
+        w = self.width() / theme.scale()
         style = (Qt.ToolButtonStyle.ToolButtonIconOnly if w < 900 else Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         for b in (self.organize_btn, self.read_btn):
             if b.toolButtonStyle() != style:

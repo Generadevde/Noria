@@ -20,6 +20,8 @@ Detalhes e o que ainda falta: [docs/vivo/](docs/vivo/README.md).
 - Janelas pequenas ou pela metade da tela (até 1024×600): cabeçalho do editor e da comunidade se compactam (Publicar,
   ← Escrivaninha e “Simulada · offline” nunca somem), ações da Escrivaninha descem para baixo do cartão, sem rolagem
   lateral; porcentagem de leitura não fica mais cortada.
+- Escala das letras (até 140%) respeitada também em títulos de seções, tela inicial, notas, pesquisa e “Sobre”; os
+  limites de compactação e a largura inicial dos painéis acompanham a escala.
 
 ### Reformulação visual e de navegação (07/12/2026)
 - **Temas centralizados**: Literário, Nebulosa, Biblioteca clássica, Noturno, Luz, Sépia e Personalizado; um tema
