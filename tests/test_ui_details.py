@@ -92,10 +92,12 @@ def test_editor_commands(main, tmp_path):
 def test_theme_toggle_and_settings_apply(main, tmp_path):
     ws, p = _open(main, tmp_path)
     from noria.ui.theme import theme
+    was_dark = theme.dark
     main.toggle_theme()
-    assert theme.name == "light"
+    assert theme.dark != was_dark
     main.toggle_theme()
-    assert theme.name == "dark"
+    assert theme.dark == was_dark
+    assert main.config.get("aparencia")["escrita"] == theme.name
     ch = p.manuscript.children(p.manuscript.books()[0]["id"])[0]["id"]
     ws.open(("node", ch))
     ed = dict(p.setting("editor"))

@@ -15,12 +15,14 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdi
 
 from ...community import culture, generation as gen, simulation as sim
 from ...services import community_link as cl
-from ..kit import Page, Toast, chip, label, polish
+from ..kit import Page, Toast, chip, polish
 from ..theme import theme
 from ..widgets import confirm, info
-from .common import ENV, author_profile, avatar_for, ic, when
+from .common import ENV, author_profile, ic, when
 from .forms import FormsMixin
 from .pages import PagesMixin
+from .pages_people import PeopleMixin
+from .pages_talk import TalkMixin
 from .reading import ReadingMixin
 
 PAGE_SIZE = 30
@@ -189,7 +191,7 @@ class SideNav(QWidget):
             b.setChecked(k == key)
 
 
-class CommunityView(PagesMixin, ReadingMixin, FormsMixin, QWidget):
+class CommunityView(PagesMixin, TalkMixin, PeopleMixin, ReadingMixin, FormsMixin, QWidget):
     def __init__(self, ws) -> None:
         super().__init__(ws)
         self.ws = ws
@@ -227,6 +229,7 @@ class CommunityView(PagesMixin, ReadingMixin, FormsMixin, QWidget):
         self.split = QSplitter(Qt.Orientation.Horizontal)
         self.split.setHandleWidth(1)
         self.split.setChildrenCollapsible(False)
+        self.split.splitterMoved.connect(self._drawer_moved)
         body.addWidget(self.split, 1)
         self.stack = QStackedWidget()
         self.stack.setProperty("panel", "page")
@@ -364,6 +367,11 @@ class CommunityView(PagesMixin, ReadingMixin, FormsMixin, QWidget):
         same = (page, arg) == (self.page, self.arg)
         if not same:
             self.limit = PAGE_SIZE
+            same_pub = page == "leitura" and self.page == "leitura" and \
+                str(arg).split("|")[0] == str(self.arg).split("|")[0]
+            if self.drawer.isVisible() and not same_pub:
+                self.selected_block = None
+                self.close_drawer()
         self.page, self.arg = page, arg
         self.nav.set_current(page)
         self.refresh(keep_scroll=same)
@@ -372,6 +380,26 @@ class CommunityView(PagesMixin, ReadingMixin, FormsMixin, QWidget):
     def hideEvent(self, e) -> None:  # noqa: N802
         self._rhythm.stop()
         super().hideEvent(e)
+
+    def page_text(self) -> str:
+        """Texto visível da tela atual (para testes e acessibilidade)."""
+        import re
+        w = self.stack.currentWidget()
+        parts = [self.sim_chip.text()] if self.sim_chip.isVisible() else []
+        def shown(x) -> bool:  # recém-criados ainda não receberam show() da fila de eventos
+            return x.isVisibleTo(w) or not x.testAttribute(Qt.WidgetAttribute.WA_WState_ExplicitShowHide)
+        for lab in w.findChildren(QLabel):
+            if shown(lab) and lab.text():
+                parts.append(re.sub(r"<[^>]+>", "", lab.text()))
+        for b in w.findChildren(QPushButton):
+            if shown(b) and b.text():
+                parts.append(b.text())
+        if w is self.reading:
+            parts.append(self.r_text.toPlainText())
+        if self.drawer.isVisible():
+            for lab in self.drawer.findChildren(QLabel):
+                parts.append(re.sub(r"<[^>]+>", "", lab.text()))
+        return "\n".join(parts)
 
     def go(self, page: str, arg: Any = None) -> None:
         self.ws.open(("community", page) + ((arg,) if arg is not None else ()))
@@ -429,8 +457,6 @@ class CommunityView(PagesMixin, ReadingMixin, FormsMixin, QWidget):
                                             image=me["image"])))
         self.top.setVisible(not getattr(self, "_reading_full", False))
         self.nav.setVisible(not getattr(self, "_reading_full", False))
-        if self.page != "leitura" and self.drawer.isVisible() and getattr(self, "_drawer_kind", "") == "trecho":
-            self.close_drawer()
         page = self.page
         if page == "leitura":
             self.stack.setCurrentWidget(self.reading)

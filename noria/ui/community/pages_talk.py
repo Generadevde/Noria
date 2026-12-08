@@ -2,14 +2,12 @@
 entrevistas, fã-clubes e leitura coletiva."""
 from __future__ import annotations
 
-import json
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QPlainTextEdit, QVBoxLayout, QWidget
 
 from ...community import culture, forum, interviews as iv, petitions as pet, simulation as sim, theories as th
-from ..kit import Avatar, Bars, Card, ClickRow, FlowLayout, Meter, SectionHeader, Segmented, action, chip, label, \
-    pbutton, seed_of
+from ..kit import Bars, Card, ClickRow, FlowLayout, Meter, Segmented, action, chip, label, pbutton
 from .common import ENV, PostCard, author_profile, avatar_for, body_label, evidence_of, quote_label, when
 
 CAT_ICONS = {"capitulos": "book-open", "personagens": "users", "lore": "scroll-text", "misterios": "lightbulb",

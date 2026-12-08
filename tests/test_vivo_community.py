@@ -177,8 +177,11 @@ def test_author_comment_gets_contextual_replies(world):  # E11 (parcial)
     blk = store.blocks(pu["current_version"])[0]
     cuid = gen.author_comment(store, pu["uid"], pu["current_version"], "Obrigado por lerem! O que acharam das luas?",
                               blk["uid"])
-    sim.advance(store, 12)
-    replies = store.q("SELECT * FROM generation_jobs WHERE parent_uid = ?", (cuid,))
+    for _ in range(6):  # quem leu o trecho pode (ou não) responder; com o tempo, alguém responde
+        sim.advance(store, 12)
+        replies = store.q("SELECT * FROM generation_jobs WHERE parent_uid = ?", (cuid,))
+        if replies:
+            break
     assert replies, "ninguém foi convidado a responder ao autor"
     store.set_sim_time(store.sim_time() + 86400)
     fake = FakeProvider()
@@ -237,15 +240,20 @@ def test_community_screens_end_to_end(tmp_path, qapp, tmp_home, monkeypatch):
         ws.open_environment("community")
         view = ws.current_view()
         assert view.__class__.__name__ == "CommunityView"
-        assert "Ainda não há leitores" in view.html.toPlainText()
+        assert "Ainda não há leitores" in view.page_text()
+        assert view.sim_chip.isVisible() and "offline" in view.sim_chip.text()  # rótulo sempre visível
+        assert not ws.activity.isVisible() and view.back_btn.isVisible()  # navegação própria + volta à Escrivaninha
         popm.create_population(view.store, 50, seed=5)
         view.store.set_paused(False)
         for _ in range(5):
             view.advance(24)
-        for page in ("inicio", "obras", "forum", "peticoes", "leitores", "config"):
+        for page in ("inicio", "obras", "tendencias", "noticias", "forum", "capitulos", "teorias", "powerscaling",
+                     "debates", "iceberg", "grupos", "peticoes", "enquetes", "entrevistas", "leitura_coletiva",
+                     "memes", "resenhas", "wiki", "documentarios", "universos", "capsulas", "autor", "leitores",
+                     "mensagens", "notificacoes", "painel", "simulacao", "config", "busca"):
             ws.open(("community", page))
-            assert "Comunidade simulada" in (view.html.toPlainText() if page != "config" else
-                                              view.cfg_info.text().replace("Comunidade simulada", "Comunidade simulada"))
+            assert "Simulada · offline" in view.page_text(), page
+        assert "Comunidade simulada" in view.cfg_info.text()
         pu = view.store.publications()[0]
         ws.open(("community", "leitura", pu["uid"]))
         blk = view.store.blocks(pu["current_version"])[0]
@@ -253,11 +261,16 @@ def test_community_screens_end_to_end(tmp_path, qapp, tmp_home, monkeypatch):
         view.r_box.setPlainText("O que vocês acharam do fogo azul?")
         view._author_comment()
         assert view.store.val("SELECT COUNT(*) FROM comments WHERE author_kind = 'autor'") == 1
+        assert view.drawer.isVisible() and "Discussão do trecho" in view.page_text()  # gaveta só ao clicar
+        view.close_drawer()
+        assert not view.drawer.isVisible()
         ws.open(("community", "novo_topico"))
         view.c_subject.setText("Teorias sobre a forja")
         view.c_body.setPlainText("Contem tudo.")
         view._compose_send()
-        assert view.page == "topico" and "Teorias sobre a forja" in view.html.toPlainText()
+        assert view.page == "topico" and "Teorias sobre a forja" in view.page_text()
+        view._post_reply(view.arg, "Respondo como autor.")
+        assert view.store.val("SELECT COUNT(*) FROM posts WHERE author_kind = 'autor'") == 1
         ws.open(("community", "nova_peticao"))
         view.c_subject.setText("Mapa da forja")
         view.c_body.setPlainText("Um mapa público da cidade.")
@@ -271,9 +284,15 @@ def test_community_screens_end_to_end(tmp_path, qapp, tmp_home, monkeypatch):
         assert pet.get(view.store, uid)["author_position"] != "sem_resposta"
         reader_uid = view.store.val("SELECT uid FROM readers LIMIT 1")
         ws.open(("community", "leitor", reader_uid))
-        assert "Inspetor técnico" in view.html.toPlainText()
+        assert "Inspetor técnico" in view.page_text()  # botão; o inspetor é um modo separado
+        assert "Traços" not in view.page_text()  # o perfil público não é ficha técnica
+        view.inspect_reader(reader_uid)
+        assert view.drawer.isVisible() and "TRAÇOS" in view.page_text()
         ws.back()
         assert view.page == "leitores" or view.page == "peticao"
+        assert not view.drawer.isVisible()
+        ws.open(("desk",))
+        assert ws.activity.isVisible() and ws.current_view().__class__.__name__ == "DeskView"
     finally:
         w.close_project()
         w.close()
@@ -315,9 +334,9 @@ def test_theory_and_poll_screens(tmp_path, qapp, tmp_home):
                          creator_kind="autor", publication_uid=pu["uid"])
         for page in ("teorias", "capsulas", "enquetes", "entrevistas", "grupos"):
             ws.open(("community", page))
-            assert "Comunidade simulada" in view.html.toPlainText()
+            assert "Simulada · offline" in view.page_text()
         ws.open(("community", "teoria", tuid))
-        assert "As luas indicam outro mundo." in view.html.toPlainText()
+        assert "As luas indicam outro mundo." in view.page_text()
         ws.open(("community", "status_teoria", tuid))
         view.c_pos.setCurrentIndex(view.c_pos.findData("inconclusiva"))
         view.c_body.setPlainText("Ainda não dá para saber.")
@@ -334,7 +353,7 @@ def test_theory_and_poll_screens(tmp_path, qapp, tmp_home):
         view.c_subject.setText("Bastidores")
         view.c_body.setPlainText("processo de escrita\nfinal")
         view._compose_send()
-        assert view.page == "entrevista" and "Bastidores" in view.html.toPlainText()
+        assert view.page == "entrevista" and "Bastidores" in view.page_text()
     finally:
         w.close_project()
         w.close()

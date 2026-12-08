@@ -10,14 +10,14 @@ import math
 from typing import Any, Callable
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtWidgets import QFileDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
 
-from ...community import culture, forum, interviews as iv, petitions as pet, population as popm
+from ...community import culture, forum, interviews as iv, petitions as pet
 from ...community import simulation as sim, theories as th
 from ..kit import (Avatar, Bars, Card, ClickRow, Cover, EmptyState, FlowLayout, Meter, SectionHeader, Segmented,
-                   StatTile, action, chip, hline, label, pbutton, seed_of)
-from .common import (ENV, INTERESTS, PostCard, ago, author_profile, avatar_for, body_label, creation_tag, evidence_of,
-                     ic, icon_pix, interests_of, person, quote_label, stance_meter_text, when)
+                   action, chip, label, pbutton, seed_of)
+from .common import (ENV, PostCard, ago, author_profile, avatar_for, body_label, creation_tag, evidence_of, ic,
+                     person, stance_meter_text)
 
 WEEK = 7 * 86400
 

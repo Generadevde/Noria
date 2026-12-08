@@ -635,7 +635,6 @@ class Toast(QLabel):
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
         self.setWordWrap(True)
-        self.setMaximumWidth(460)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.hide()
         self._timer = QTimer(self, singleShot=True)
@@ -648,8 +647,10 @@ class Toast(QLabel):
         self.setStyleSheet(f"background: {pal['bg3']}; color: {pal['text']}; border: 1px solid {pal['border']}; "
                            f"border-radius: 10px; padding: 10px 14px;")
         self.setText(text)
-        self.adjustSize()
         par = self.parentWidget()
+        w = min(560, max(260, self.fontMetrics().horizontalAdvance(text) + 34), max(260, par.width() - 40))
+        self.setFixedWidth(w)
+        self.setFixedHeight(self.heightForWidth(w) if self.heightForWidth(w) > 0 else self.sizeHint().height())
         self.move(max(8, (par.width() - self.width()) // 2), par.height() - self.height() - 18)
         self._eff.setOpacity(1.0)
         self.show()

@@ -15,7 +15,7 @@ from ...core.manuscript import KIND_ICONS, KIND_LABELS
 from ...core.text import format_int, human_datetime, plural
 from ...services import desk
 from .. import icons
-from ..kit import Card, ClickRow, Cover, EmptyState, FlowLayout, Meter, Page, SectionHeader, clear, label, pbutton, seed_of
+from ..kit import Card, ClickRow, Cover, EmptyState, FlowLayout, Meter, Page, SectionHeader, label, pbutton, seed_of
 from ..theme import theme
 
 
@@ -64,7 +64,11 @@ class DeskView(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         self.page = Page(max_width=1160, margins=(34, 26, 34, 30), spacing=16)
         lay.addWidget(self.page)
-        theme.changed.connect(lambda: self.isVisible() and self.refresh())
+        theme.changed.connect(self._on_theme)
+
+    def _on_theme(self) -> None:
+        if self.isVisible():
+            self.refresh()
 
     def load(self, ref, **_kw) -> None:
         self.refresh()

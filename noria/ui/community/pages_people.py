@@ -10,12 +10,11 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLineEdit, QPlainTextEdit, QVBoxLayout, QWidget
 
-from ...community import culture, generation as gen, interviews as iv, petitions as pet, population as popm
+from ...community import culture, petitions as pet, population as popm
 from ...community import simulation as sim, theories as th
-from ..kit import (Avatar, Bars, Card, ClickRow, Cover, FlowLayout, Meter, SectionHeader, Segmented, StatTile, action,
-                   chip, hline, label, pbutton, seed_of)
-from .common import (ENV, INTERESTS, PostCard, avatar_for, author_profile, body_label, creation_tag, evidence_of,
-                     interests_of, quote_label, when)
+from ..kit import (Card, ClickRow, FlowLayout, Meter, Segmented, StatTile, chip, label, pbutton)
+from .common import (ENV, PostCard, avatar_for, author_profile, body_label, creation_tag, evidence_of, interests_of,
+                     quote_label, when)
 
 
 class PeopleMixin:
