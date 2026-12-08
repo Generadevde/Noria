@@ -167,6 +167,8 @@ class CommunityView(QWidget):
         if self.worker is not None:
             self.worker.stop()
             self.worker.wait(15000)
+        if getattr(self, "_adv_worker", None) is not None:
+            self._adv_worker.wait(30000)
         if self.store is not None:
             try:
                 cl.backup(self.store, self.ws.config)
@@ -277,10 +279,35 @@ class CommunityView(QWidget):
             info(self, "Comunidade sem leitores", "Cadastre os perfis primeiro, em Configurações.")
             self.ws.open(("community", "config"))
             return
-        rep = sim.advance(s, hours)
-        msg = rep.summary() + (" " + " ".join(rep.notes) if rep.notes else "")
-        self.ws.bottom.show_message(f"Comunidade: {msg}", 12000)
-        self.refresh()
+        if getattr(self, "_adv_worker", None) is not None:
+            return
+        if s.val("SELECT COUNT(*) FROM readers") <= 1500:
+            self._advanced(sim.advance(s, hours))
+            return
+        # populações grandes: o avanço roda em outra thread; a escrita continua livre
+        from ..community_worker import AdvanceWorker
+        self._adv_worker = AdvanceWorker(s.path, hours, self)
+        self._adv_worker.done.connect(self._advanced)
+        self.adv.setEnabled(False)
+        self.bar.setRange(0, 0)
+        self.bar.show()
+        self.ws.bottom.show_message("Comunidade: avançando o tempo…", 60000)
+        self._adv_worker.start()
+
+    def _advanced(self, rep) -> None:
+        w = getattr(self, "_adv_worker", None)
+        if w is not None:
+            w.wait(5000)
+            w.deleteLater()
+            self._adv_worker = None
+            self.bar.hide()
+        if isinstance(rep, Exception):
+            self.ws.bottom.show_message(f"Comunidade: não foi possível avançar ({rep}).", 12000)
+        else:
+            msg = rep.summary() + (" " + " ".join(rep.notes) if rep.notes else "")
+            self.ws.bottom.show_message(f"Comunidade: {msg}", 12000)
+        if self.isVisible():
+            self.refresh()
 
     def toggle_pause(self) -> None:
         s = self.ensure_store()

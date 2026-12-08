@@ -1,0 +1,16 @@
+{
+  "leitores": 1000,
+  "capitulos": 20,
+  "dias": 14,
+  "criar_populacao_s": 0.04,
+  "avanco_1_dia_s_mediana": 0.099,
+  "avanco_1_dia_s_max": 0.103,
+  "consulta_feed_40_ms": 0.03,
+  "consulta_estatisticas_publicacao_ms": 0.05,
+  "consulta_leitores_pagina_ms": 0.24,
+  "progresso_registros": 16859,
+  "atividades_registradas": 17977,
+  "assinaturas": 412,
+  "banco_mb": 15.87,
+  "rss_mb": 41.4
+}

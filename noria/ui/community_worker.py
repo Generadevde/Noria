@@ -44,3 +44,28 @@ class GenerationWorker(QThread):
             if store is not None:
                 store.close()
         self.done.emit(result)
+
+
+class AdvanceWorker(QThread):
+    """Avança o relógio da comunidade fora da thread da interface (populações grandes levam alguns segundos)."""
+    done = Signal(object)
+
+    def __init__(self, path: Path, hours: float, parent=None) -> None:
+        super().__init__(parent)
+        self.path = Path(path)
+        self.hours = hours
+
+    def run(self) -> None:
+        from ..community import simulation as sim
+        from ..community.store import CommunityStore
+        store = None
+        try:
+            store = CommunityStore(self.path)
+            rep = sim.advance(store, self.hours)
+            self.done.emit(rep)
+        except Exception as exc:  # noqa: BLE001
+            traceback.print_exc()
+            self.done.emit(exc)
+        finally:
+            if store is not None:
+                store.close()
