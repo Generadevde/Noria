@@ -650,28 +650,42 @@ def conversations(store: CommunityStore) -> list[dict]:
 
 # ---- curtidas em comentários e mensagens (procedural, registradas uma a uma) ---------------------------------
 def like_step(store: CommunityStore, rng: random.Random, sim0: float, sim1: float) -> int:
-    """Quem leu o trecho (ou acompanha o tópico) pode curtir textos recentes. Ninguém curte o próprio texto."""
-    from .simulation import knowers
+    """Quem leu o trecho (ou acompanha o tópico) pode curtir textos recentes. Ninguém curte o próprio texto.
+
+    Amostra leve (só identificadores e o traço de entusiasmo) para não pesar em populações grandes."""
     n = 0
     hours = (sim1 - sim0) / 3600
     base = 1 - math.exp(-(hours / 24) * 0.35)
     since = sim1 - 4 * 86400
-    for c in store.q("SELECT uid, reader_uid, publication_uid, version_uid, anchor_block FROM comments WHERE status = "
-                     "'visivel' AND sim_time > ? AND sim_time <= ? ORDER BY sim_time", (since, sim1)):
-        pool = [r for r in knowers(store, c["publication_uid"], c["version_uid"], c["anchor_block"])
-                if r["uid"] != c["reader_uid"]]
-        rng.shuffle(pool)
-        for r in pool[:30]:
-            if rng.random() < base * (0.05 + r["traits"].get("entusiasmo", 50) / 900):
+
+    def sample(uids: list[str], k: int) -> list[str]:
+        return rng.sample(uids, k) if len(uids) > k else uids
+
+    def enthusiasm(uid: str) -> int:
+        tr = store.val("SELECT traits FROM readers WHERE uid = ?", (uid,), "{}")
+        try:
+            return int(json.loads(tr).get("entusiasmo", 50))
+        except ValueError:
+            return 50
+    for c in store.q("SELECT c.uid, c.reader_uid, c.publication_uid, c.version_uid, c.anchor_block FROM comments c "
+                     "WHERE c.status = 'visivel' AND c.sim_time > ? AND c.sim_time <= ? ORDER BY c.sim_time",
+                     (since, sim1)):
+        pos = store.val("SELECT position FROM public_blocks WHERE version_uid = ? AND uid = ?",
+                        (c["version_uid"], c["anchor_block"]), -1) if c["anchor_block"] else -1
+        uids = [r[0] for r in store.q(
+            "SELECT reader_uid FROM reader_progress WHERE publication_uid = ? AND version_uid = ? AND (status = "
+            "'concluido' OR read_upto > ?) ORDER BY reader_uid LIMIT 600", (c["publication_uid"], c["version_uid"], pos))
+            if r[0] != c["reader_uid"]]
+        for u in sample(uids, 30):
+            if rng.random() < base * (0.05 + enthusiasm(u) / 900):
                 cur = store.x("INSERT OR IGNORE INTO reactions (target_uid, reader_uid, kind, sim_time) VALUES "
-                              "(?, ?, 'curtir', ?)", (c["uid"], r["uid"], sim0 + rng.random() * (sim1 - sim0)))
+                              "(?, ?, 'curtir', ?)", (c["uid"], u, sim0 + rng.random() * (sim1 - sim0)))
                 n += cur.rowcount
+    from .forum import eligible_readers
     for p in store.q("SELECT p.uid, p.reader_uid, p.thread_uid FROM posts p WHERE p.status = 'visivel' AND "
                      "p.sim_time > ? AND p.sim_time <= ?", (since, sim1)):
-        from .forum import eligible_readers
-        pool = [u for u in eligible_readers(store, p["thread_uid"]) if u != p["reader_uid"]]
-        rng.shuffle(pool)
-        for u in pool[:25]:
+        uids = [u for u in eligible_readers(store, p["thread_uid"]) if u != p["reader_uid"]]
+        for u in sample(uids, 25):
             if rng.random() < base * 0.06:
                 cur = store.x("INSERT OR IGNORE INTO reactions (target_uid, reader_uid, kind, sim_time) VALUES "
                               "(?, ?, 'curtir', ?)", (p["uid"], u, sim0 + rng.random() * (sim1 - sim0)))
