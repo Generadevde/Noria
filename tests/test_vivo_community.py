@@ -206,3 +206,76 @@ def test_provider_only_loopback():
     LocalProvider(ProviderConfig(url="http://127.0.0.1:8080"))
     with pytest.raises(ProviderError):
         LocalProvider(ProviderConfig(url="http://127.0.0.1:9")).test()  # nada escutando: erro claro, sem travar
+
+
+def test_community_screens_end_to_end(tmp_path, qapp, tmp_home, monkeypatch):
+    """Interface: participar, cadastrar leitores, publicar, avançar, comentar como autor, fórum e petições."""
+    from PySide6.QtCore import QCoreApplication, QEvent, Qt
+    from noria.core.config import Config
+    from noria.core.project import Project
+    from noria.ui.main_window import MainWindow
+    cfg = Config()
+    cfg.set("offer_tour", False)
+    cfg.set("publish_explained", True)
+    cfg.set("projects_dir", str(tmp_path / "docs"))
+    p = Project.create(tmp_path / "docs", "Ensaio", template="book")
+    ch = p.manuscript.children(p.manuscript.books()[0]["id"])[0]["id"]
+    p.manuscript.save_content(ch, _html(["Vilg Bronze acendeu a forja.", "O fogo era azul e frio."]), "x")
+    cl.set_project_enabled(p, True)
+    wid = pub.create_work(p, "Forja", p.manuscript.books()[0]["id"])
+    pub.publish_new(p, wid, pub.compose(p, ch))
+    folder = p.folder
+    p.close()
+    w = MainWindow(cfg)
+    w.setWindowState(Qt.WindowState.WindowNoState)
+    w.resize(1366, 740)
+    w.show()
+    try:
+        w.open_project(folder)
+        ws = w.ws
+        assert ws.feature_ready("community")
+        ws.open_environment("community")
+        view = ws.current_view()
+        assert view.__class__.__name__ == "CommunityView"
+        assert "Ainda não há leitores" in view.html.toPlainText()
+        popm.create_population(view.store, 50, seed=5)
+        view.store.set_paused(False)
+        for _ in range(5):
+            view.advance(24)
+        for page in ("inicio", "obras", "forum", "peticoes", "leitores", "config"):
+            ws.open(("community", page))
+            assert "Comunidade simulada" in (view.html.toPlainText() if page != "config" else
+                                              view.cfg_info.text().replace("Comunidade simulada", "Comunidade simulada"))
+        pu = view.store.publications()[0]
+        ws.open(("community", "leitura", pu["uid"]))
+        blk = view.store.blocks(pu["current_version"])[0]
+        view.link(f"blk:{blk['uid']}")
+        view.r_box.setPlainText("O que vocês acharam do fogo azul?")
+        view._author_comment()
+        assert view.store.val("SELECT COUNT(*) FROM comments WHERE author_kind = 'autor'") == 1
+        ws.open(("community", "novo_topico"))
+        view.c_subject.setText("Teorias sobre a forja")
+        view.c_body.setPlainText("Contem tudo.")
+        view._compose_send()
+        assert view.page == "topico" and "Teorias sobre a forja" in view.html.toPlainText()
+        ws.open(("community", "nova_peticao"))
+        view.c_subject.setText("Mapa da forja")
+        view.c_body.setPlainText("Um mapa público da cidade.")
+        view._compose_send()
+        assert view.page == "peticao"
+        uid = view.arg
+        ws.open(("community", "responder", f"peticao:{uid}"))
+        view.c_body.setPlainText("Em consideração!")
+        view._compose_send()
+        from noria.community import petitions as pet
+        assert pet.get(view.store, uid)["author_position"] != "sem_resposta"
+        reader_uid = view.store.val("SELECT uid FROM readers LIMIT 1")
+        ws.open(("community", "leitor", reader_uid))
+        assert "Inspetor técnico" in view.html.toPlainText()
+        ws.back()
+        assert view.page == "leitores" or view.page == "peticao"
+    finally:
+        w.close_project()
+        w.close()
+        w.deleteLater()
+        QCoreApplication.sendPostedEvents(None, int(QEvent.Type.DeferredDelete))

@@ -70,6 +70,8 @@ def main() -> int:
     wid = pub.create_work(p, "A Biblioteca Esquecida", book)
     vid = pub.publish_new(p, wid, pub.compose(p, ch), note="Primeiro capítulo!")
     pub.prepare(p, wid, pub.compose(p, ch2))
+    from noria.services import community_link as cl
+    cl.set_project_enabled(p, True)
     free = desk.create_free_text(p)
     m.save_content(free, "<p>Ideia: e se a biblioteca fosse viva?</p>", "Ideia: e se a biblioteca fosse viva?")
     folder = p.folder
@@ -101,6 +103,35 @@ def main() -> int:
     grab("05-publicacoes")
     win.ws.open(("edition", vid))
     grab("06-edicao")
+    from noria.community import forum, generation as gen, petitions as pet, population as popm
+    win.ws.open_environment("community")
+    view = win.ws.current_view()
+    popm.create_population(view.store, 300, seed=11)
+    view.store.set_paused(False)
+    for _ in range(4):
+        view.advance(24)
+    pu = view.store.publications()[0]
+    blk = view.store.blocks(pu["current_version"])[0]
+    gen.author_comment(view.store, pu["uid"], pu["current_version"], "Obrigado por lerem! Quem desconfia do livro?",
+                       blk["uid"])
+    forum.create_thread(view.store, pu["work_uid"], "De onde veio o livro?", "Quero ouvir as teorias de vocês.",
+                        category="misterios", publication_uid=pu["uid"])
+    puid = pet.create(view.store, pu["work_uid"], "Mapa da ala norte", "Um mapa público da biblioteca.",
+                      category="mapa", publication_uid=pu["uid"], origin_kind="autor")
+    view.advance(24)
+    win.ws.open(("community", "inicio"))
+    grab("07-comunidade-inicio")
+    win.ws.open(("community", "obras"))
+    grab("08-comunidade-obras")
+    win.ws.open(("community", "leitura", pu["uid"]))
+    view.link(f"blk:{blk['uid']}")
+    grab("09-leitura-social")
+    win.ws.open(("community", "peticao", puid))
+    grab("10-peticao")
+    win.ws.open(("community", "leitores"))
+    grab("11-leitores")
+    win.ws.open(("community", "config"))
+    grab("12-config")
     for extra in getattr(win.ws, "capture_targets", lambda: [])():
         win.ws.open(extra[1])
         grab(extra[0])

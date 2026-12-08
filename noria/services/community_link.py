@@ -50,3 +50,18 @@ def sync(p: Project, config, store=None) -> tuple[int, int]:
     finally:
         if own:
             store.close()
+
+
+def backup(store, config, keep: int = 10) -> Path:
+    """Cópia consistente do banco da comunidade (API de backup do SQLite, inclui o WAL)."""
+    import time
+    folder = Path(store.path).parent / "backups"
+    dest = folder / f"comunidade-{time.strftime('%Y-%m-%d_%H-%M-%S')}.noria"
+    store.backup_to(dest)
+    olds = sorted(folder.glob("comunidade-*.noria"), reverse=True)
+    for old in olds[keep:]:
+        try:
+            old.unlink()
+        except OSError:
+            pass
+    return dest

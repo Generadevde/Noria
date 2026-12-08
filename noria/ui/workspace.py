@@ -305,8 +305,10 @@ class Workspace(QWidget):
         sizes = self.splitter.sizes()
         if self.left.isVisible() and self.inspector.isVisible() and all(s > 0 for s in sizes):
             win["splitter"] = sizes
-        win["left_visible"] = self.left.isVisible() if not self.focus_mode else self._pre_focus.get("left", True)
-        win["right_visible"] = (self.inspector.isVisible() if not self.focus_mode
+        roomy = getattr(self, "_roomy", None)
+        win["left_visible"] = (roomy["left"] if roomy else self.left.isVisible()) if not self.focus_mode \
+            else self._pre_focus.get("left", True)
+        win["right_visible"] = ((roomy["right"] if roomy else self.inspector.isVisible()) if not self.focus_mode
                                 else self._pre_focus.get("right", True))
         win["panel"] = self.current_panel()
         self.config.set("window", win)
@@ -461,6 +463,7 @@ class Workspace(QWidget):
             ref = ("overview",)
         if name_of_view(v) != "document":
             self.bottom.set_counts("")
+        self._roomy_layout(kind == "community")
         v.load(ref, **kw)
         changed = self.center.currentWidget() is not v or tuple(self.current) != ref
         self.center.setCurrentWidget(v)
@@ -491,6 +494,18 @@ class Workspace(QWidget):
             self.activity.set_current("overview")
         self.refChanged.emit(ref)
         self.main.update_actions()
+
+    def _roomy_layout(self, on: bool) -> None:
+        """A comunidade tem navegação e coluna próprias: em telas pequenas, recolhe os painéis do projeto
+        enquanto ela está aberta e os devolve ao sair."""
+        if on and not getattr(self, "_roomy", None) and self.width() < 1600:
+            self._roomy = {"left": self.left.isVisible(), "right": self.inspector.isVisible()}
+            self.left.hide()
+            self.inspector.hide()
+        elif not on and getattr(self, "_roomy", None):
+            self.left.setVisible(self._roomy["left"])
+            self.inspector.setVisible(self._roomy["right"])
+            self._roomy = None
 
     def _fade_in(self, w: QWidget) -> None:
         """Transição discreta ao trocar de tela."""
@@ -530,12 +545,12 @@ class Workspace(QWidget):
     # ---- ambientes da expansão (publicações, comunidade) -----------------------------
     def extra_kinds(self) -> dict[str, str]:
         """Tipos de referência das telas da expansão → nome da vista."""
-        return {"publications": "publications", "edition": "edition"}
+        return {"publications": "publications", "edition": "edition", "community": "community"}
 
     def extra_view_class(self, name: str):
-        from .views import publications_view
+        from .views import community_view, publications_view
         return {"publications": publications_view.PublicationsView,
-                "edition": publications_view.EditionView}[name]
+                "edition": publications_view.EditionView, "community": community_view.CommunityView}[name]
 
     def open_environment(self, key: str) -> None:
         if not self.feature_ready(key):
@@ -544,6 +559,9 @@ class Workspace(QWidget):
         if key == "publications":
             self.open(("publications",))
             self.activity.set_current("publications")
+        elif key == "community":
+            self.open(("community", "inicio"))
+            self.activity.set_current("community")
 
     def prepare_publication(self, node_id: int | None = None, item_id: int | None = None) -> None:
         if not self.feature_ready("publications"):
@@ -803,6 +821,14 @@ class Workspace(QWidget):
     def shutdown(self) -> None:
         self.commit()
         self.save_layout()
+        for v in list(self.views.values()):
+            fn = getattr(v, "shutdown", None)
+            if fn:
+                try:
+                    fn()
+                except Exception:  # noqa: BLE001 — fechar nunca pode falhar por causa da comunidade
+                    import traceback
+                    traceback.print_exc()
         try:
             self.project.listeners.remove(self.bridge)
         except ValueError:

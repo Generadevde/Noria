@@ -95,9 +95,10 @@ TUTORIALS: list[Tutorial] = [
              "Este tour rápido mostra onde fica cada coisa. Use <b>Próximo</b> (ou a seta →) para avançar e "
              "<b>Esc</b> para sair a qualquer momento. Todos os tutoriais ficam em <b>Ajuda › Tutoriais</b> (F1)."),
         Step("Barra de atividades",
-             "Aqui você troca de área: <b>Visão geral</b>, <b>Manuscrito</b>, <b>Enciclopédia</b>, <b>Notas</b>, "
-             "<b>Cronologia</b>, <b>Galeria</b> e <b>Pesquisa</b>. Embaixo ficam a <b>Lixeira</b>, o tema claro/escuro "
-             "e as configurações do projeto.", lambda m: m.ws.activity),
+             "Aqui você troca de ambiente: <b>Escrivaninha</b> (a pena), o <b>Universo</b> (enciclopédia, cronologia, "
+             "notas e galeria), <b>Publicações</b>, a <b>Comunidade</b> (quando ativada), o <b>Painel do autor</b> e a "
+             "<b>Pesquisa</b>. Embaixo ficam a <b>Lixeira</b>, o tema claro/escuro e as configurações do projeto.",
+             lambda m: m.ws.activity),
         Step("Painel de navegação",
              "Mostra a lista da área escolhida: livros e capítulos, fichas, notas… Clique para abrir. "
              "<b>F9</b> esconde e mostra este painel.", lambda m: m.ws.left, lambda m: m.ws.show_panel("manuscript")),
@@ -232,6 +233,59 @@ TUTORIALS: list[Tutorial] = [
              lambda m: m.menuBar()),
         Step("Opções", "Tamanho da página, margens (inclusive espelhadas), fonte, entrelinha, recuo, folha de rosto, "
              "sumário com números de página, capítulos em página nova e numeração.", lambda m: m.menuBar()),
+    ]),
+]
+
+
+def _open_desk(m):
+    m.ws.open(("desk",))
+
+
+def _open_pubs(m):
+    if m.ws.feature_ready("publications"):
+        m.ws.open(("publications",))
+
+
+def _open_comm(m):
+    if m.ws.feature_ready("community"):
+        m.ws.open(("community", "inicio"))
+
+
+TUTORIALS += [
+    Tutorial("escrita_livre", "Escrita livre e Escrivaninha", "feather",
+             "Escrever sem escolher livro, continuar de onde parou e dar destino ao texto.", [
+                 Step("Escrivaninha", "O ponto de partida: <b>Continuar</b> volta ao último texto no mesmo ponto do "
+                      "cursor; <b>Escrita livre</b> abre uma página em branco que salva sozinha (Ctrl+Alt+L), sem "
+                      "pedir universo, livro ou capítulo.", lambda m: m.ws.center, _open_desk),
+                 Step("Caixa de entrada", "Sem projeto aberto, a escrita livre vai para a <b>Caixa de entrada</b>: um "
+                      "lugar seguro para textos soltos. Ela aparece na tela inicial enquanto houver textos.",
+                      lambda m: m.ws.center),
+                 Step("Organizar", "No topo de qualquer texto, <b>Organizar</b> transforma em capítulo ou cena, divide "
+                      "pelos títulos ou separadores, junta a outro texto ou leva para outro projeto — sempre com "
+                      "prévia, sem perder versões.", lambda m: m.ws.center),
+                 Step("Ler como livro", "<b>F5</b> abre o modo leitura do texto ou do livro inteiro, com sumário e a "
+                      "posição guardada. F5 de novo volta a escrever.", lambda m: m.ws.center),
+             ]),
+    Tutorial("publicar", "Publicar em dois passos", "file-up", "Edições locais e congeladas, fila e erratas.", [
+        Step("Preparar", "No topo do capítulo, <b>Publicar…</b> mostra exatamente o que entra (texto do capítulo, "
+             "cenas e separadores) e uma prévia. Nada sai do computador.", lambda m: m.ws.center, _open_doc),
+        Step("Publicações", "Aqui ficam as obras, a fila (o que foi preparado e ainda não saiu), as edições e as "
+             "erratas. Uma edição publicada fica congelada: mexer no rascunho não muda o que foi lido.",
+             lambda m: m.ws.center, _open_pubs),
+        Step("Comunidade", "Em Publicações você decide se o projeto participa da comunidade simulada. Só as edições "
+             "publicadas chegam até ela — nunca rascunhos, notas ou fichas.", lambda m: m.ws.center),
+    ]),
+    Tutorial("comunidade", "Comunidade simulada", "users", "Leitores fictícios, leitura social, fórum e petições.", [
+        Step("Simulada e local", "Todos os perfis são fictícios e tudo roda neste computador. O rótulo "
+             "<b>Comunidade simulada · Offline</b> fica sempre visível.", lambda m: m.ws.center, _open_comm),
+        Step("O tempo é seu", "A comunidade só anda quando você clica em <b>Avançar o tempo</b>. Pausar para tudo. "
+             "Ficar sem escrever não tira leitores de ninguém.", lambda m: m.ws.center),
+        Step("Textos com IA local", "Com um servidor local (llama.cpp) ligado em Configurações, <b>Gerar textos</b> "
+             "escreve os comentários da fila, um por vez, sem travar o editor. Citações são conferidas com o texto "
+             "publicado; o que não passa é descartado.", lambda m: m.ws.center),
+        Step("Petições", "Fãs que já demonstraram interesse podem pedir histórias, extras ou entrevistas. Assinar é "
+             "uma vez por pessoa; meta atingida não obriga nada. Sua resposta fica registrada — e o livro só muda "
+             "se você mudar.", lambda m: m.ws.center),
     ]),
 ]
 
