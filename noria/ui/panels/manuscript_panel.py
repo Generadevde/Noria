@@ -148,7 +148,7 @@ class ManuscriptPanel(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
-        head = PanelHeader("Manuscrito")
+        head = PanelHeader("Caixa de entrada" if getattr(ws, "inbox", False) else "Manuscrito")
         add = QToolButton()
         add.setIcon(icons.icon("plus"))
         add.setToolTip("Criar")
@@ -204,7 +204,10 @@ class ManuscriptPanel(QWidget):
         self.items.clear()
         self.section_items.clear()
         muted = theme.color("muted")
-        for section, label in (("manuscript", "LIVROS"), ("drafts", "RASCUNHOS E TEXTOS")):
+        sections = (("manuscript", "LIVROS"), ("drafts", "RASCUNHOS E TEXTOS"))
+        if getattr(self.ws, "inbox", False):
+            sections = (("drafts", "TEXTOS LIVRES"),)
+        for section, label in sections:
             head = QTreeWidgetItem([label, ""])
             head.setData(0, ROLE_ID, None)
             head.setData(0, ROLE_SECTION, section)
@@ -429,6 +432,11 @@ class ManuscriptPanel(QWidget):
         kind = item.data(0, ROLE_KIND)
         node = self.p.manuscript.get(nid)
         m.addAction(icons.icon("external-link"), "Abrir", lambda: ws.open(("node", nid)))
+        m.addAction(icons.icon("book-open"), "Ler como livro\tF5", lambda: ws.open(("reader", nid)))
+        if kind not in ("book", "folder"):
+            m.addAction(icons.icon("move"), "Organizar (dar destino)…", lambda: ws.main.organize(nid))
+        if ws.feature_ready("publications") and kind in ("part", "chapter", "scene", "draft", "text", "book"):
+            m.addAction(icons.icon("file-up"), "Preparar publicação…", lambda: ws.prepare_publication(nid))
         children = ALLOWED_CHILDREN.get(kind, set())
         order = ["part", "chapter", "scene", "folder", "draft", "text"]
         new_items = [k for k in order if k in children]

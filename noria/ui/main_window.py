@@ -94,6 +94,13 @@ class MainWindow(QMainWindow):
     def _build_menus(self) -> None:
         mb = self.menuBar()
         m = mb.addMenu("&Arquivo")
+        m.addAction(self._act("continue_writing", "Continuar escrevendo", self.continue_writing, None, "pen-line",
+                              False, False))
+        m.addAction(self._act("free_write", "Escrita livre", self.free_write, "Ctrl+Alt+L", "feather", False, False))
+        m.addAction(self._act("new_story", "Nova história…", self.new_story, None, "book", False, False))
+        m.addAction(self._act("open_inbox", "Caixa de entrada (textos livres)", self.open_inbox, None, "archive",
+                              False, False))
+        m.addSeparator()
         m.addAction(self._act("new_project", "Novo projeto…", self.new_project, "Ctrl+Shift+N", "folder-plus", False,
                               False))
         m.addAction(self._act("open_project", "Abrir projeto…", self.open_project_dialog, "Ctrl+O", "folder-open",
@@ -104,6 +111,7 @@ class MainWindow(QMainWindow):
                               False, False))
         m.addSeparator()
         m.addAction(self._act("save", "Salvar agora e guardar versão", self.save_now, "Ctrl+S", "save"))
+        m.addAction(self._act("organize", "Organizar texto (dar destino)…", lambda: self.organize(None), None, "move"))
         m.addAction(self._act("import_text", "Importar texto (.txt, .md, .docx, .html)…", self.import_text, None,
                               "file-up"))
         m.addAction(self._act("export", "Exportar…", lambda: self.export_dialog(None), "Ctrl+Shift+E", "file-down"))
@@ -205,6 +213,7 @@ class MainWindow(QMainWindow):
         m.addAction(self._act("toggle_right", "Painel direito", lambda: self.ws.toggle_right(), "F10", "panel-right"))
         m.addAction(self._act("focus", "Modo foco (sem distrações)", lambda: self.ws.toggle_focus(), "F11",
                               "maximize"))
+        m.addAction(self._act("reader", "Modo leitura", self.reader_mode, "F5", "book-open"))
         m.addAction(self._act("fullscreen", "Tela cheia", self.toggle_fullscreen, "Shift+F11", "expand", False, False))
         a = self._act("typewriter", "Rolagem de máquina de escrever (no modo foco)", self.toggle_typewriter, None,
                       None, True)
@@ -224,8 +233,8 @@ class MainWindow(QMainWindow):
         m.addAction(self._act("back", "Voltar", lambda: self.ws.back(), "Alt+Left", "arrow-left"))
         m.addAction(self._act("forward", "Avançar", lambda: self.ws.forward(), "Alt+Right", "arrow-right"))
         m.addSeparator()
-        for i, (key, text, icon_name) in enumerate((("overview", "Visão geral", "house"),
-                                                    ("manuscript", "Manuscrito", "book-open"),
+        for i, (key, text, icon_name) in enumerate((("overview", "Painel do autor (visão geral)", "layout-dashboard"),
+                                                    ("manuscript", "Escrivaninha (manuscrito)", "feather"),
                                                     ("encyclopedia", "Enciclopédia", "library"),
                                                     ("notes", "Notas", "sticky-note"),
                                                     ("timeline", "Cronologia", "calendar-range"),
@@ -312,6 +321,106 @@ class MainWindow(QMainWindow):
             error(self, "Não foi possível criar o projeto", str(exc))
             return
         self._install(p)
+
+    # ---- escrivaninha ------------------------------------------------------------
+    def free_write(self) -> None:
+        """Abre uma página em branco que salva sozinha. Sem projeto aberto, vai para a caixa de entrada."""
+        from ..services import desk
+        if self.project is None and not self.open_inbox():
+            return
+        nid = desk.create_free_text(self.project, self.config.get("free_text_naming", "numero") or "numero")
+        self.ws.show_panel("manuscript")
+        self.ws.open(("node", nid))
+
+    def open_inbox(self) -> bool:
+        from ..services import desk
+        if self.project is not None and desk.is_inbox(self.project):
+            return True
+        try:
+            folder = desk.ensure_inbox(self.config)
+        except (OSError, ProjectError, DatabaseError) as exc:
+            error(self, "Não foi possível abrir a caixa de entrada", str(exc))
+            return False
+        return self.open_project(folder)
+
+    def continue_writing(self) -> None:
+        from ..services import desk
+        sess = self.config.get("last_session") or {}
+        path = sess.get("path")
+        if not path or not is_project_dir(Path(path)):
+            self.free_write()
+            return
+        if not self.open_project(path):
+            return
+        ref = sess.get("ref")
+        nid = int(ref[1]) if ref and len(ref) > 1 else None
+        if nid is None or not self.project.manuscript.get(nid) or not self.project.manuscript.is_active(nid):
+            nid = desk.last_document(self.project)
+        if nid:
+            self.ws.open(("node", nid))
+        else:
+            self.ws.open(("desk",))
+
+    def new_story(self) -> None:
+        from .dialogs.new_story import NewStoryDialog
+        d = NewStoryDialog(self)
+        if exec_dialog(d) != NewStoryDialog.DialogCode.Accepted:
+            return
+        v = d.values()
+        title = v["title"]
+        if v["mode"] == "existing":
+            if not self.open_project(v["path"]):
+                return
+        else:
+            if self.project and not self.close_project():
+                return
+            try:
+                if v["mode"] == "new":
+                    p = Project.create(self.config.projects_dir(), v["universe"], template="empty",
+                                       editor=self.config.get("editor_defaults") or None)
+                else:
+                    p = Project.create(self.config.projects_dir(), title, template="empty",
+                                       editor=self.config.get("editor_defaults") or None)
+                    p.set_meta("standalone", "1")
+            except (OSError, ProjectError, DatabaseError) as exc:
+                error(self, "Não foi possível criar", str(exc))
+                return
+            self._install(p)
+        m = self.project.manuscript
+        book = m.create("book", None, title)
+        ch = m.create("chapter", book)
+        self.ws.show_panel("manuscript")
+        self.ws.open(("node", ch))
+
+    def organize(self, node_id: int | None = None) -> None:
+        if not self.ws:
+            return
+        if node_id is None:
+            cur = self.ws.current
+            node_id = cur[1] if cur and cur[0] in ("node", "reader") else None
+        node = self.project.manuscript.get(node_id) if node_id else None
+        if not node or node["kind"] in ("book", "folder"):
+            info(self, "Organizar texto", "Abra um capítulo, cena, rascunho ou texto para dar destino a ele.")
+            return
+        from .dialogs.organize import OrganizeDialog
+        self.ws.commit()
+        d = OrganizeDialog(self, self.ws, node_id)
+        if exec_dialog(d) == OrganizeDialog.DialogCode.Accepted and d.result_ref and self.ws:
+            self.ws.open(d.result_ref)
+        elif self.ws and self.ws.current[0] == "node" and not self.project.manuscript.is_active(self.ws.current[1]):
+            self.ws.open(("desk",))
+
+    def reader_mode(self) -> None:
+        if not self.ws:
+            return
+        cur = self.ws.current
+        if cur and cur[0] == "reader":
+            self.ws.back()
+            return
+        if cur and cur[0] == "node":
+            self.ws.open(("reader", cur[1]))
+        else:
+            info(self, "Modo leitura", "Abra um livro, capítulo, cena ou rascunho para lê-lo como livro.")
 
     def open_project_dialog(self) -> None:
         start = str(self.config.projects_dir()) if self.config.projects_dir().exists() else str(Path.home())
@@ -415,7 +524,7 @@ class MainWindow(QMainWindow):
 
     def _remember_recent(self) -> None:
         p = self.project
-        if not p:
+        if not p or p.get_meta("kind") == "inbox":
             return
         info_ = p.info()
         cover = ident = None

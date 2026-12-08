@@ -85,10 +85,10 @@ class StartScreen(QWidget):
         side.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         side.setFixedWidth(330)
         sl = QVBoxLayout(side)
-        sl.setContentsMargins(36, 44, 36, 24)
-        sl.setSpacing(10)
+        sl.setContentsMargins(34, 30, 34, 18)
+        sl.setSpacing(8)
         self.logo = QLabel()
-        self.logo.setPixmap(icons.logo_pixmap(76, self.devicePixelRatioF()))
+        self.logo.setPixmap(icons.logo_pixmap(60, self.devicePixelRatioF()))
         sl.addWidget(self.logo)
         sl.addSpacing(6)
         title = QLabel("NÓRIA")
@@ -97,17 +97,28 @@ class StartScreen(QWidget):
         tag = QLabel("Estúdio de escrita e criação literária")
         tag.setProperty("role", "muted")
         sl.addWidget(tag)
-        sl.addSpacing(26)
-        b = button("Novo projeto", "primary", "plus", self.main.new_project)
-        b.setMinimumHeight(40)
+        sl.addSpacing(18)
+        self.continue_btn = button("Continuar escrevendo", "primary", "pen-line", self.main.continue_writing)
+        self.continue_btn.setMinimumHeight(40)
+        sl.addWidget(self.continue_btn)
+        self.continue_hint = QLabel("")
+        self.continue_hint.setProperty("role", "hint")
+        self.continue_hint.setWordWrap(True)
+        sl.addWidget(self.continue_hint)
+        b = button("Escrita livre", None, "feather", self.main.free_write,
+                   "Uma página em branco que salva sozinha — sem escolher livro, capítulo ou universo (Ctrl+Alt+L)")
+        b.setMinimumHeight(38)
+        sl.addWidget(b)
+        b = button("Nova história…", None, "book", self.main.new_story, "Só o título e o destino; o resto fica para depois")
+        b.setMinimumHeight(38)
         sl.addWidget(b)
         b = button("Abrir projeto…", None, "folder-open", self.main.open_project_dialog)
         b.setMinimumHeight(38)
         sl.addWidget(b)
-        b = button("Importar projeto (.zip)…", "ghost", "upload", self.main.import_project)
-        sl.addWidget(b)
-        b = button("Tutoriais", "ghost", "circle-help", self.main.show_guide)
-        sl.addWidget(b)
+        sl.addSpacing(6)
+        sl.addWidget(button("Novo projeto completo…", "ghost", "folder-plus", self.main.new_project))
+        sl.addWidget(button("Importar projeto (.zip)…", "ghost", "upload", self.main.import_project))
+        sl.addWidget(button("Tutoriais", "ghost", "circle-help", self.main.show_guide))
         sl.addStretch(1)
         row = QHBoxLayout()
         self.theme_btn = button("", "ghost", "sun", self.main.toggle_theme, "Alternar tema claro/escuro")
@@ -122,8 +133,10 @@ class StartScreen(QWidget):
 
         main_area = QWidget()
         ml = QVBoxLayout(main_area)
-        ml.setContentsMargins(44, 44, 44, 24)
-        ml.setSpacing(14)
+        ml.setContentsMargins(40, 30, 40, 18)
+        ml.setSpacing(12)
+        self.inbox_row = QHBoxLayout()
+        ml.addLayout(self.inbox_row)
         head = QHBoxLayout()
         h = QLabel("Projetos recentes")
         h.setProperty("role", "h2")
@@ -151,7 +164,9 @@ class StartScreen(QWidget):
         self.refresh()
 
     def refresh(self) -> None:
-        self.logo.setPixmap(icons.logo_pixmap(76, self.devicePixelRatioF()))
+        self.logo.setPixmap(icons.logo_pixmap(60, self.devicePixelRatioF()))
+        self._refresh_continue()
+        self._refresh_inbox()
         clear_layout(self.grid)
         items = [r for r in self.main.config.recent() if is_project_dir(Path(r["path"]))]
         if not items:
@@ -167,6 +182,38 @@ class StartScreen(QWidget):
             c.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             c.customContextMenuRequested.connect(lambda pos, cc=c: self._menu(cc, pos))
             self.grid.addWidget(c, i // cols, i % cols)
+
+    def _refresh_continue(self) -> None:
+        sess = self.main.config.get("last_session") or {}
+        ok = bool(sess.get("path")) and is_project_dir(Path(sess["path"]))
+        if ok:
+            where = "Caixa de entrada" if sess.get("inbox") else (sess.get("project") or Path(sess["path"]).name)
+            self.continue_hint.setText(f"{sess.get('title') or 'Último texto'} · {where}")
+            self.continue_btn.setToolTip("Volta ao último texto, no mesmo ponto do cursor e da rolagem")
+        else:
+            self.continue_hint.setText("Nenhum texto ainda: começa uma escrita livre.")
+        self.continue_hint.setVisible(True)
+
+    def _refresh_inbox(self) -> None:
+        from ..services import desk
+        clear_layout(self.inbox_row)
+        n = desk.inbox_count(self.main.config)
+        if not n:
+            return
+        c = QFrame()
+        c.setProperty("card", "soft")
+        c.setCursor(Qt.CursorShape.PointingHandCursor)
+        cl = QHBoxLayout(c)
+        cl.setContentsMargins(14, 10, 14, 10)
+        ic = QLabel()
+        ic.setPixmap(icons.render("archive", 20, theme["accent"], None, self.devicePixelRatioF()))
+        cl.addWidget(ic)
+        t = QLabel(f"<b>Caixa de entrada</b> · {n} texto{'s' if n != 1 else ''} livre{'s' if n != 1 else ''} "
+                   "esperando destino")
+        cl.addWidget(t, 1)
+        cl.addWidget(button("Abrir", "ghost", "arrow-right", self.main.open_inbox))
+        c.mousePressEvent = lambda _e: self.main.open_inbox()
+        self.inbox_row.addWidget(c, 1)
 
     def resizeEvent(self, e) -> None:  # noqa: N802
         super().resizeEvent(e)

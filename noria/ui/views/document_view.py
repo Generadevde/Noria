@@ -67,6 +67,23 @@ class DocumentView(QWidget):
         hl.addSpacing(8)
         hl.addWidget(self.words)
         hl.addSpacing(4)
+        # barra curta de ações: Salvar · Organizar · Ler (· Preparar publicação, quando houver)
+        b = IconButton("save", "Salvar agora e guardar uma versão no histórico (Ctrl+S)")
+        b.clicked.connect(self.save_version)
+        hl.addWidget(b)
+        self.organize_btn = IconButton("move", "Organizar: transformar em capítulo, cena, dividir, juntar ou levar "
+                                               "para outro projeto", text="Organizar")
+        self.organize_btn.clicked.connect(lambda: ws.main.organize(self.node_id))
+        hl.addWidget(self.organize_btn)
+        b = IconButton("book-open", "Ler como livro (F5)", text="Ler")
+        b.clicked.connect(lambda: ws.open(("reader", self.node_id)) if self.node_id else None)
+        hl.addWidget(b)
+        self.publish_btn = IconButton("file-up", "Preparar publicação (nada é publicado sem confirmar)",
+                                      text="Publicar…")
+        self.publish_btn.clicked.connect(lambda: ws.prepare_publication(self.node_id) if self.node_id else None)
+        self.publish_btn.setVisible(False)
+        hl.addWidget(self.publish_btn)
+        hl.addSpacing(4)
         self.fmt_toggle = IconButton("type", "Mostrar/ocultar a barra de formatação", checkable=True)
         self.fmt_toggle.setChecked(bool(ws.config.get("show_format_bar", True)))
         self.fmt_toggle.toggled.connect(self._toggle_format_bar)
@@ -152,6 +169,7 @@ class DocumentView(QWidget):
             return
         if self.node_id is not None and self.node_id != nid:
             self.cursor_pos[self.node_id] = self.editor.textCursor().position()
+            self._remember_position()
         self.node_id = nid
         self.node_kind = node["kind"]
         st = self.ws.editor_style()
@@ -176,9 +194,22 @@ class DocumentView(QWidget):
         self.mode_text.setVisible(has_board)
         self.mode_board.setVisible(has_board)
         self.set_mode("text")
+        self.publish_btn.setVisible(self.ws.feature_ready("publications") and node["kind"] in
+                                    ("chapter", "scene", "draft", "text", "part"))
         pos = self.cursor_pos.get(nid)
+        saved = None
+        if pos is None:
+            from ...services import desk
+            saved = desk.saved_position(self.p, nid)
+        last = max(0, doc.characterCount() - 1)
         c = self.editor.textCursor()
-        c.setPosition(min(pos or 0, max(0, doc.characterCount() - 1)))
+        if saved:
+            c.setPosition(min(int(saved.get("anchor", 0)), last))
+            c.setPosition(min(int(saved.get("pos", 0)), last), c.MoveMode.KeepAnchor)
+            scroll = int(saved.get("scroll", 0))
+            QTimer.singleShot(0, self, lambda: self.editor.verticalScrollBar().setValue(scroll))
+        else:
+            c.setPosition(min(pos or 0, last))
         self.editor.setTextCursor(c)
         self.find_bar.set_editor(self.editor)
         self.update_counts()
@@ -258,6 +289,9 @@ class DocumentView(QWidget):
         self.p.manuscript.save_content(self.node_id, document_html(doc), document_plain(doc))
         self._dirty = False
         doc.setModified(False)
+        from ...services import desk
+        if desk.maybe_name_from_start(self.p, self.node_id):
+            self.title.setText(self.p.manuscript.get(self.node_id)["title"])
         self.ws.bottom.set_saved("saved", datetime.now().strftime("%H:%M"))
 
     def _save_title(self) -> None:
@@ -274,6 +308,19 @@ class DocumentView(QWidget):
         if self._title_timer.isActive():
             self._save_title()
         self.save()
+        self._remember_position()
+
+    def _remember_position(self) -> None:
+        """Guarda cursor, seleção e rolagem para “Continuar escrevendo” (também entre sessões)."""
+        if self.node_id is None or self.p.closed or not self.p.manuscript.get(self.node_id):
+            return
+        c = self.editor.textCursor()
+        state = (self.node_id, c.position(), c.anchor(), self.editor.verticalScrollBar().value())
+        if state == getattr(self, "_last_remembered", None):
+            return
+        self._last_remembered = state
+        from ...services import desk
+        desk.remember_position(self.p, self.node_id, c.position(), c.anchor(), state[3])
 
     def save_version(self) -> None:
         self.commit()

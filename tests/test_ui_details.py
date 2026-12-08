@@ -135,6 +135,7 @@ def test_every_menu_action_runs(main, tmp_path):
     sys.excepthook = lambda *a: errors.append(a)
     try:
         ws, p = _open(main, tmp_path)
+        folder = p.folder
         ch = p.manuscript.children(p.manuscript.books()[0]["id"])[0]["id"]
         cat = p.encyclopedia.category_by_key("characters")["id"]
         e = p.encyclopedia.create(cat, "Ana")
@@ -150,9 +151,11 @@ def test_every_menu_action_runs(main, tmp_path):
                 from noria.ui.dialogs.tutorials import TourOverlay
                 for ov in main.findChildren(TourOverlay):
                     ov.finish()
-                if main.project is None:  # alguma ação fechou o projeto: reabre
-                    main.open_project(tmp_path / "p")
+                if main.project is None or main.project.folder != folder:
+                    # alguma ação fechou ou trocou o projeto (ex.: caixa de entrada): volta ao do teste
+                    main.open_project(folder)
                     ws = main.ws
+                    ws.open(ref)
                 if ws.focus_mode:
                     ws.exit_focus()
         assert not errors, errors[:3]

@@ -17,15 +17,22 @@ from .widgets import confirm, info
 
 Ref = tuple
 
+# Ambientes: Escrivaninha · Universos · Publicações · Comunidade · Painel do Autor (None = divisória)
 ACTIVITIES = [
-    ("overview", "house", "Visão geral do projeto"),
-    ("manuscript", "book-open", "Manuscrito: livros, capítulos, cenas e rascunhos"),
-    ("encyclopedia", "library", "Enciclopédia do universo"),
-    ("notes", "sticky-note", "Notas, ideias e pesquisas"),
-    ("timeline", "calendar-range", "Cronologia"),
-    ("gallery", "images", "Galeria de imagens e arquivos"),
-    ("search", "search", "Pesquisa no projeto (Ctrl+Shift+F)"),
+    ("manuscript", "feather", "Escrivaninha: escrever, textos livres e manuscrito (Ctrl+2)"),
+    None,
+    ("encyclopedia", "library", "Universo · Enciclopédia (Ctrl+3)"),
+    ("timeline", "calendar-range", "Universo · Cronologia (Ctrl+5)"),
+    ("notes", "sticky-note", "Universo · Notas, ideias e pesquisas (Ctrl+4)"),
+    ("gallery", "images", "Universo · Galeria de imagens e arquivos (Ctrl+6)"),
+    None,
+    ("publications", "book-text", "Publicações: preparar, publicar e ler edições (Ctrl+8)"),
+    ("community", "users", "Comunidade simulada · offline (Ctrl+9)"),
+    ("overview", "layout-dashboard", "Painel do autor: visão geral, metas e dados do projeto (Ctrl+1)"),
+    None,
+    ("search", "search", "Pesquisa privada em todo o projeto (Ctrl+Shift+F)"),
 ]
+INBOX_HIDDEN = {"encyclopedia", "timeline", "notes", "gallery", "publications", "community", "overview"}
 
 
 def name_of_view(v: QWidget) -> str:
@@ -54,7 +61,22 @@ class ActivityBar(QWidget):
         self.group = QButtonGroup(self)
         self.group.setExclusive(True)
         self.buttons: dict[str, QToolButton] = {}
-        for key, icon_name, tip in ACTIVITIES:
+        self.dividers: list[QWidget] = []
+        for item in ACTIVITIES:
+            if item is None:
+                line = QWidget()
+                line.setFixedHeight(9)
+                ll = QVBoxLayout(line)
+                ll.setContentsMargins(14, 4, 14, 4)
+                bar = QWidget()
+                bar.setFixedHeight(1)
+                bar.setObjectName("ActivityDivider")
+                bar.setStyleSheet(f"background: {theme['border']};")
+                ll.addWidget(bar)
+                lay.addWidget(line)
+                self.dividers.append(line)
+                continue
+            key, icon_name, tip = item
             b = self._make(key, icon_name, tip, checkable=True)
             self.group.addButton(b)
             lay.addWidget(b)
@@ -76,6 +98,19 @@ class ActivityBar(QWidget):
         b.clicked.connect(lambda _=False, k=key: self.activated.emit(k))
         self.buttons[key] = b
         return b
+
+        theme.changed.connect(self._restyle)
+
+    def _restyle(self) -> None:
+        for line in self.dividers:
+            bar = line.findChild(QWidget, "ActivityDivider")
+            if bar is not None:
+                bar.setStyleSheet(f"background: {theme['border']};")
+
+    def set_available(self, key: str, on: bool) -> None:
+        b = self.buttons.get(key)
+        if b is not None:
+            b.setVisible(on)
 
     def set_current(self, key: str) -> None:
         b = self.buttons.get(key)
@@ -215,6 +250,15 @@ class Workspace(QWidget):
         self._refresh_goal_timer = QTimer(self, singleShot=True, interval=500)
         self._refresh_goal_timer.timeout.connect(self.refresh_goal)
 
+        from ..services import desk as _desk
+        self.inbox = _desk.is_inbox(project)
+        for key in ("publications", "community"):
+            self.activity.set_available(key, self.feature_ready(key))
+        if self.inbox:
+            for key in INBOX_HIDDEN:
+                self.activity.set_available(key, False)
+            for line in self.activity.dividers[:-1]:
+                line.hide()
         self._restore_layout()
         self.bottom.set_zoom(self.zoom())
         self.refresh_goal()
@@ -235,8 +279,14 @@ class Workspace(QWidget):
         self.left.setVisible(win.get("left_visible", True))
         self.inspector.setVisible(win.get("right_visible", True))
         panel = win.get("panel", "manuscript")
+        if self.inbox:
+            panel = "manuscript"
         self.show_panel(panel if panel in ("manuscript", "encyclopedia", "notes", "timeline", "gallery", "search")
                         else "manuscript")
+
+    def feature_ready(self, key: str) -> bool:
+        """Ambientes da expansão só aparecem quando existem de verdade (nada de telas vazias de enfeite)."""
+        return False
 
     def save_layout(self) -> None:
         win = dict(self.config.get("window", {}))
@@ -303,6 +353,11 @@ class Workspace(QWidget):
         elif key == "search":
             p = self.show_panel("search")
             p.focus_search()
+        elif key == "manuscript" and self.current[0] not in ("node", "reader", "desk"):
+            self.show_panel("manuscript")
+            self.open(("desk",))
+        elif key in ("publications", "community"):
+            self.open_environment(key)
         else:
             if self.left.isVisible() and self.current_panel() == key:
                 self.left.setVisible(False)
@@ -314,11 +369,15 @@ class Workspace(QWidget):
         if name not in self.views:
             from .views import (container_view, document_view, entry_view, gallery_view, note_view,
                                 overview_view, timeline_view, trash_view)
+            from .views import desk_view, reader_view
             cls = {"overview": overview_view.OverviewView, "document": document_view.DocumentView,
                    "container": container_view.ContainerView, "entry": entry_view.EntryView,
                    "category": entry_view.CategoryView, "note": note_view.NoteView,
                    "timeline": timeline_view.TimelineView, "gallery": gallery_view.GalleryView,
-                   "trash": trash_view.TrashView}[name]
+                   "trash": trash_view.TrashView, "desk": desk_view.DeskView,
+                   "reader": reader_view.ReaderView}.get(name)
+            if cls is None:
+                cls = self.extra_view_class(name)
             w = cls(self)
             self.views[name] = w
             self.center.addWidget(w)
@@ -377,6 +436,14 @@ class Workspace(QWidget):
             v = self.view("gallery")
         elif kind == "trash":
             v = self.view("trash")
+        elif kind == "desk":
+            v = self.view("desk")
+        elif kind == "reader":
+            if not p.manuscript.get(ref[1]) or not p.manuscript.is_active(ref[1]):
+                return
+            v = self.view("reader")
+        elif kind in self.extra_kinds():
+            v = self.view(self.extra_kinds()[kind])
         else:
             v = self.view("overview")
             ref = ("overview",)
@@ -403,6 +470,11 @@ class Workspace(QWidget):
                 panel.select_ref(ref)
         if kind in ("node", "entry", "note", "category"):
             p.set_setting("last_ref", list(ref))
+        if kind == "node":
+            node = p.manuscript.get(ref[1]) or {}
+            if node.get("kind") not in ("book", "folder"):
+                self.config.set("last_session", {"path": str(p.folder), "ref": list(ref), "title": node.get("title", ""),
+                                                 "project": p.name, "inbox": self.inbox})
         if kind == "overview":
             self.activity.set_current("overview")
         self.refChanged.emit(ref)
@@ -441,7 +513,21 @@ class Workspace(QWidget):
             if info_ and info_["active"]:
                 self.open(ref)
                 return
-        self.open(("overview",))
+        self.open(("desk",))
+
+    # ---- ambientes da expansão (publicações, comunidade) -----------------------------
+    def extra_kinds(self) -> dict[str, str]:
+        """Tipos de referência das telas da expansão → nome da vista."""
+        return {}
+
+    def extra_view_class(self, name: str):
+        raise KeyError(name)
+
+    def open_environment(self, key: str) -> None:
+        self.bottom.show_message("Este ambiente ainda não está disponível nesta versão.")
+
+    def prepare_publication(self, node_id: int | None = None) -> None:
+        self.bottom.show_message("A publicação local ainda não está disponível nesta versão.")
 
     # ---- eventos do projeto ----------------------------------------------------
     def _on_event(self, topic: str, data: dict) -> None:
@@ -537,6 +623,28 @@ class Workspace(QWidget):
         return None
 
     def create_kind(self, kind: str) -> None:
+        if kind == "chapter":
+            from ..services import desk as _desk
+            if self.inbox:
+                self.main.free_write()
+                return
+            cur = self.current[1] if self.current[0] in ("node", "reader") and len(self.current) > 1 else None
+            parent, after = _desk.next_chapter_target(self.project, cur)
+            if parent is None:
+                from .widgets import ask_text
+                name = ask_text(self, "Novo capítulo", "Ainda não há um livro neste projeto. Nome do livro:",
+                                "Livro 1")
+                if not name:
+                    return
+                parent = self.project.manuscript.create("book", None, name)
+            title = None
+            if after is not None:  # nome sugerido pela ordem, não pelo título dos outros
+                sibs = [c["id"] for c in self.project.manuscript.children(parent) if c["kind"] == "chapter"]
+                if after in sibs:
+                    title = f"Capítulo {sibs.index(after) + 2}"
+            self.show_panel("manuscript")
+            self.new_node("chapter", parent, after_id=after, title=title)
+            return
         if kind in ("book", "part", "chapter", "scene", "draft", "text", "folder"):
             parent = self.smart_parent(kind)
             if kind in ("chapter", "part") and parent is None:
@@ -589,7 +697,7 @@ class Workspace(QWidget):
                                                    not p.manuscript.is_active(self.current[1])):
             self.history = [h for h in self.history if h[:2] != tuple(ref[:2])]
             self.hpos = len(self.history) - 1
-            self.open(("overview",) if kind != "media" else ("gallery",), push=False)
+            self.open(("desk",) if kind != "media" else ("gallery",), push=False)
 
     # ---- modo foco ------------------------------------------------------------
     def enter_focus(self) -> None:

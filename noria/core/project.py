@@ -279,7 +279,7 @@ class Project:
         s = self.settings()
         s[key] = value
         self.set_meta("settings", json.dumps(s, ensure_ascii=False))
-        if key not in ("last_ref", "expanded", "export"):
+        if key not in ("last_ref", "expanded", "export", "desk_pos", "reading_pos"):
             self.notify("settings", key=key)
 
     # ---- itens genéricos ----------------------------------------------------
