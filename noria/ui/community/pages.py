@@ -113,7 +113,8 @@ class PagesMixin:
     # ---- notificações ----------------------------------------------------------------------------------
     NOTIF_KINDS = {"respostas": "Respostas a você", "mencoes": "Menções", "topicos": "Novos tópicos",
                    "entrevistas": "Entrevistas", "peticoes": "Petições", "seguidas": "Discussões que você segue",
-                   "teorias": "Novas teorias", "grupos": "Fã-clubes", "processamento": "Processamento concluído"}
+                   "teorias": "Novas teorias", "grupos": "Fã-clubes", "eventos": "Eventos e premiações",
+                   "processamento": "Processamento concluído"}
 
     def notif_prefs(self, s) -> dict[str, bool]:
         try:
@@ -187,6 +188,15 @@ class PagesMixin:
                          "LIMIT 10", (since,)):
                 out.append({"kind": "grupos", "icon": "heart-handshake", "t": a["sim_time"], "who": a["reader_uid"],
                             "text": f"Novo fã-clube: {a['detail']}", "go": ("grupos", None)})
+        if prefs["eventos"]:
+            texts = {"evento_comecou": ("calendar-days", "Começou o evento “{d}”", "evento"),
+                     "evento_encerrou": ("calendar-days", "Terminou o evento “{d}”", "evento"),
+                     "premiacao_resultado": ("trophy", "Saiu o resultado: {d}", "premiacao")}
+            for a in s.q("SELECT * FROM activity_log WHERE kind IN ('evento_comecou', 'evento_encerrou', "
+                         "'premiacao_resultado') AND sim_time > ? ORDER BY sim_time DESC LIMIT 20", (since,)):
+                icon_name, tpl, page = texts[a["kind"]]
+                out.append({"kind": "eventos", "icon": icon_name, "t": a["sim_time"], "who": None,
+                            "text": tpl.format(d=a["detail"]), "go": (page, a["target_uid"])})
         if prefs["processamento"]:
             for kind, text in self.session_notes[-5:]:
                 out.append({"kind": "processamento", "icon": "feather", "t": self.now(), "who": None,
@@ -379,6 +389,16 @@ class PagesMixin:
                                      "publicar.", category="Entrevista", tone="accent", voice="declaracao",
                                 on_open=lambda u=e["uid"]: self.go("entrevista", u))
             add(e["created_sim"], 3, mk, "conversas")
+        # eventos e premiações
+        from ...community import events as evm
+        for e in s.q("SELECT uid, start_sim FROM events WHERE status != 'cancelado' ORDER BY start_sim DESC LIMIT 10"):
+            def mk(uid=e["uid"]):
+                return self.event_card(s, evm.event(s, uid))
+            add(e["start_sim"], 4, mk, "conversas")
+        for a in s.q("SELECT uid, created_sim FROM awards ORDER BY created_sim DESC LIMIT 6"):
+            def mk(uid=a["uid"]):
+                return self.award_card(s, evm.award(s, uid))
+            add(a["created_sim"], 5, mk, "cultura")
         # indicações entre leitores
         for r in s.q("SELECT rc.*, a.handle AS ha, b.handle AS hb, w.title FROM recommendations rc JOIN readers a ON "
                      "a.uid = rc.from_uid JOIN readers b ON b.uid = rc.to_uid JOIN works_public w ON w.uid = rc.work_uid "
@@ -468,6 +488,17 @@ class PagesMixin:
                         target_uid=f["uid"], compact=compact, on_open=lambda u=f["uid"]: self.go("criacao", u),
                         quote=(evidence_of(f)[0]["excerpt"] if evidence_of(f) and f["kind"] in ("meme", "misterio")
                                else ""), body_role="meme" if f["kind"] == "meme" else "body")
+        if f["kind"] == "fanart":
+            from ..kit import Fanart
+            try:
+                art = json.loads(f.get("art") or "{}")
+            except ValueError:
+                art = {}
+            if art.get("elements"):
+                img = Fanart(seed_of(f["uid"]), art["elements"], art.get("mood", "calmo"), 340 if compact else 520)
+                card.lay.insertWidget(card.lay.count() - 1, img)
+                card.lay.insertWidget(card.lay.count() - 1, label("Elementos do trecho: " + ", ".join(art["elements"]),
+                                                                  "small", wrap=True))
         if f.get("resolved_by"):
             pub_t = (s.publication(f["resolved_by"]) or {}).get("title", "")
             card.lay.addWidget(chip(f"Revelado oficialmente em “{pub_t}”", "success"))

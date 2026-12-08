@@ -21,8 +21,8 @@ from ..widgets import confirm, info
 from .common import ENV, author_profile, ic, when
 from .forms import FormsMixin
 from .pages import PagesMixin
-from .pages_people import PeopleMixin
-from .pages_talk import TalkMixin
+from .pages_people import CultureMoreMixin, PeopleMixin
+from .pages_talk import EventsMixin, TalkMixin
 from .reading import ReadingMixin
 
 PAGE_SIZE = 30
@@ -41,7 +41,7 @@ class Area:
 GROUPS = [("descobrir", "Descobrir"), ("conversar", "Conversar"), ("participar", "Participar"),
           ("cultura", "Cultura da comunidade"), ("identidade", "Identidade")]
 # Registro de áreas: módulos novos entram aqui (e num método page_<chave>) sem refazer a navegação.
-# Áreas planejadas e ainda não feitas (eventos, premiações, fanarts, rankings) ficam fora até existirem.
+# Áreas ainda não feitas ficam fora da navegação até existirem.
 AREAS: list[Area] = [
     Area("inicio", "descobrir", "Início", "house", "O que aconteceu na comunidade, em cartões"),
     Area("obras", "descobrir", "Biblioteca", "library-big", "Obras publicadas, capítulos e leitura"),
@@ -57,9 +57,13 @@ AREAS: list[Area] = [
     Area("grupos", "participar", "Fã-clubes", "heart-handshake", "Grupos que surgem do interesse dos leitores"),
     Area("peticoes", "participar", "Petições", "flag", "Pedidos coletivos e contrapetições"),
     Area("enquetes", "participar", "Enquetes", "vote", "Perguntas rápidas aos leitores"),
+    Area("eventos", "participar", "Eventos", "calendar-days", "Maratonas, semanas de teorias, concursos e sessões"),
     Area("entrevistas", "participar", "Entrevistas", "mic", "Perguntas dos leitores, respostas do autor"),
     Area("leitura_coletiva", "participar", "Leitura coletiva", "users-round", "Ler e comentar juntos"),
+    Area("premiacoes", "participar", "Premiações", "trophy", "Votações dos leitores, por categoria"),
     Area("memes", "cultura", "Memes", "smile", "Humor dos fãs"),
+    Area("fanarts", "cultura", "Fanarts", "palette", "Ilustrações geradas por regras a partir de trechos",
+         lambda s: "fanart" in culture.enabled_types(s)),
     Area("fanfics", "cultura", "Fanfics", "feather", "Ficção de fã (não canônica)",
          lambda s: "fanfic" in culture.enabled_types(s)),
     Area("resenhas", "cultura", "Resenhas", "star", "Opiniões organizadas dos leitores"),
@@ -67,6 +71,7 @@ AREAS: list[Area] = [
     Area("documentarios", "cultura", "Documentários escritos", "film", "Dossiês com fontes"),
     Area("universos", "cultura", "Universos alternativos", "git-branch", "Cenários “E se?” (não canônicos)"),
     Area("capsulas", "cultura", "Cápsula do tempo", "hourglass", "Antes × agora das teorias"),
+    Area("rankings", "cultura", "Rankings", "medal", "Capítulos, teorias, criações, leitores e Power Scaling"),
     Area("autor", "identidade", "Meu perfil", "circle-user-round", "Seu perfil de autor na comunidade"),
     Area("leitores", "identidade", "Leitores", "users", "Perfis dos leitores fictícios"),
     Area("mensagens", "identidade", "Mensagens", "mail", "Conversas privadas com leitores"),
@@ -81,9 +86,10 @@ PARENT = {"leitura": "obras", "obra": "obras", "topico": "forum", "peticao": "pe
           "wiki_pagina": "wiki", "conversa": "mensagens", "sessao": "leitura_coletiva", "novo_topico": "forum",
           "nova_peticao": "peticoes", "status_teoria": "teorias", "nova_enquete": "enquetes",
           "nova_entrevista": "entrevistas", "responder_pergunta": "entrevistas", "comunicado": "autor",
-          "novo_debate": "debates", "nova_sessao": "leitura_coletiva", "criacao": "memes"}
+          "novo_debate": "debates", "nova_sessao": "leitura_coletiva", "criacao": "memes", "evento": "eventos",
+          "novo_evento": "eventos", "premiacao": "premiacoes"}
 COMPOSE = ("novo_topico", "nova_peticao", "responder", "status_teoria", "nova_enquete", "nova_entrevista",
-           "responder_pergunta", "comunicado", "novo_debate", "nova_sessao")
+           "responder_pergunta", "comunicado", "novo_debate", "nova_sessao", "novo_evento")
 
 
 class SideNav(QWidget):
@@ -191,7 +197,8 @@ class SideNav(QWidget):
             b.setChecked(k == key)
 
 
-class CommunityView(PagesMixin, TalkMixin, PeopleMixin, ReadingMixin, FormsMixin, QWidget):
+class CommunityView(PagesMixin, TalkMixin, EventsMixin, PeopleMixin, CultureMoreMixin, ReadingMixin, FormsMixin,
+                    QWidget):
     def __init__(self, ws) -> None:
         super().__init__(ws)
         self.ws = ws
@@ -690,6 +697,18 @@ class CommunityView(PagesMixin, TalkMixin, PeopleMixin, ReadingMixin, FormsMixin
                 s.x("UPDATE debates SET status = 'encerrado' WHERE uid = ?", (arg,))
             elif cmd == "seguir_topico":
                 self.follow_thread(arg)
+            elif cmd == "cancelar_evento":
+                from ...community import events as evm
+                if confirm(self, "Cancelar evento", "O evento fica no histórico como cancelado.", "Cancelar evento"):
+                    evm.cancel_event(s, arg)
+            elif cmd == "nova_premiacao":
+                from ...community import events as evm
+                uid = evm.create_award(s, f"Prêmio dos leitores · {when(s.sim_time())[:10]}", self.current_work(), 3)
+                if uid:
+                    self.go("premiacao", uid)
+                else:
+                    self.toast("Ainda não há disputa real: cada categoria precisa de pelo menos dois indicados.")
+                return
             elif cmd == "aprovar_wiki":
                 culture.approve_revision(s, arg)
                 self.toast("Revisão aprovada como referência da Wiki (continua sendo texto de fã).")

@@ -697,3 +697,187 @@ def icon_label(icon_name: str, size: int = 16, color_key: str = "muted", env: st
 __all__ = ["Avatar", "Bars", "Card", "Cover", "EmptyState", "FlowLayout", "Meter", "Page", "SectionHeader",
            "Segmented", "StatTile", "Toast", "action", "avatar_pixmap", "chip", "clear", "cover_pixmap", "env_of",
            "hline", "icon_label", "initials", "label", "pbutton", "polish", "row", "seed_of"]
+
+
+# ---- fanart procedural ------------------------------------------------------------------------------------
+MOODS = {"calmo": ("#9fc0d6", "#f2e4c8", "#ffffff"), "sombrio": ("#151924", "#3b4058", "#d9dce8"),
+         "vibrante": ("#ff7b54", "#ffd36e", "#fff6e0"), "melancolico": ("#56657c", "#bba99f", "#eee6dd"),
+         "misterioso": ("#24183f", "#6a4c93", "#e6dcff")}
+_FANART_CACHE: dict[tuple, QPixmap] = {}
+
+
+def _has(elems: list[str], *keys: str) -> bool:
+    return any(any(k in e for k in keys) for e in elems)
+
+
+def fanart_pixmap(seed: int, elements: list[str], mood: str, w: int, h: int, dpr: float = 2.0) -> QPixmap:
+    """Ilustração desenhada por regras a partir dos elementos que o leitor tirou do trecho (sem imagens de fora)."""
+    key = (seed, tuple(elements), mood, w, h, dpr)
+    if key in _FANART_CACHE:
+        return _FANART_CACHE[key]
+    W, H = int(w * dpr), int(h * dpr)
+    pm = QPixmap(W, H)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    rng = random.Random(seed)
+    top, bottom, light = (QColor(c) for c in MOODS.get(mood, MOODS["calmo"]))
+    clip = QPainterPath()
+    clip.addRoundedRect(QRectF(0, 0, W, H), 10 * dpr, 10 * dpr)
+    p.setClipPath(clip)
+    g = QLinearGradient(0, 0, 0, H)
+    g.setColorAt(0, top)
+    g.setColorAt(1, bottom)
+    p.fillRect(QRect(0, 0, W, H), g)
+    horizon = H * rng.uniform(0.62, 0.72)
+    p.setPen(Qt.PenStyle.NoPen)
+    names = [x for x in elements if x[:1].isupper()]
+    e = [x.lower() for x in elements]
+    if _has(e, "estrela", "noite", "céu") or mood in ("sombrio", "misterioso"):
+        p.setBrush(QColor(255, 255, 255, 170))
+        for _ in range(40):
+            r = rng.uniform(0.6, 1.8) * dpr
+            p.drawEllipse(QPointF(rng.uniform(0, W), rng.uniform(0, horizon * 0.8)), r, r)
+    if _has(e, "lua", "luas"):
+        n = 3 if _has(e, "três", "tres", "luas") else 1
+        for i in range(n):
+            r = W * rng.uniform(0.045, 0.075)
+            c = QColor(light)
+            c.setAlpha(230)
+            p.setBrush(c)
+            p.drawEllipse(QPointF(W * (0.2 + 0.28 * i + rng.uniform(-0.04, 0.04)), H * rng.uniform(0.14, 0.3)), r, r)
+    if _has(e, "sol", "amanhecer", "manhã", "luz"):
+        rg = QRadialGradient(QPointF(W * 0.72, horizon * 0.55), W * 0.25)
+        rg.setColorAt(0, QColor(255, 240, 200, 230))
+        rg.setColorAt(1, QColor(255, 240, 200, 0))
+        p.setBrush(rg)
+        p.drawRect(QRect(0, 0, W, H))
+    far = QColor(bottom).darker(150)
+    if _has(e, "montanha", "colina", "serra", "pico"):
+        p.setBrush(far)
+        pts = [QPointF(-5, horizon)]
+        x = 0.0
+        while x < W:
+            x += W * rng.uniform(0.12, 0.25)
+            pts.append(QPointF(x, horizon - H * rng.uniform(0.12, 0.3)))
+            x += W * rng.uniform(0.08, 0.15)
+            pts.append(QPointF(x, horizon - H * rng.uniform(0.02, 0.08)))
+        pts.append(QPointF(W + 5, horizon))
+        p.drawPolygon(QPolygonF(pts))
+    ground = QColor(bottom).darker(230)
+    if _has(e, "torre", "castelo", "cidade", "biblioteca", "casa", "templo", "muralha"):
+        p.setBrush(ground.lighter(115))
+        x = W * 0.05
+        while x < W * 0.95:
+            bw, bh = W * rng.uniform(0.05, 0.11), H * rng.uniform(0.08, 0.32)
+            p.drawRect(QRectF(x, horizon - bh, bw, bh + 2))
+            if rng.random() < 0.3:
+                p.drawPolygon(QPolygonF([QPointF(x - bw * 0.1, horizon - bh), QPointF(x + bw / 2, horizon - bh - bw),
+                                         QPointF(x + bw * 1.1, horizon - bh)]))
+            x += bw + W * rng.uniform(0.0, 0.05)
+    p.setBrush(ground)
+    p.drawRect(QRectF(0, horizon, W, H - horizon))
+    if _has(e, "mar", "rio", "água", "agua", "lago", "onda"):
+        p.setBrush(QColor(top).darker(120))
+        p.drawRect(QRectF(0, horizon, W, H - horizon))
+        p.setPen(QPen(QColor(255, 255, 255, 70), 1.4 * dpr))
+        for i in range(8):
+            y = horizon + (H - horizon) * (i + 0.5) / 8
+            p.drawLine(QPointF(W * rng.uniform(0, 0.4), y), QPointF(W * rng.uniform(0.6, 1), y))
+        p.setPen(Qt.PenStyle.NoPen)
+    if _has(e, "árvore", "arvore", "floresta", "bosque", "jardim"):
+        p.setBrush(ground.lighter(130))
+        for _ in range(9):
+            x, s = rng.uniform(0, W), H * rng.uniform(0.1, 0.22)
+            p.drawPolygon(QPolygonF([QPointF(x, horizon - s), QPointF(x - s * 0.3, horizon + 2),
+                                     QPointF(x + s * 0.3, horizon + 2)]))
+    if _has(e, "porta", "portão", "portal", "passagem"):
+        dw, dh = W * 0.14, H * 0.34
+        x0, y0 = W * 0.5 - dw / 2, horizon - dh
+        glow = QRadialGradient(QPointF(W * 0.5, horizon - dh * 0.45), dw * 1.6)
+        glow.setColorAt(0, QColor(light.red(), light.green(), light.blue(), 150))
+        glow.setColorAt(1, QColor(light.red(), light.green(), light.blue(), 0))
+        p.setBrush(glow)
+        p.drawRect(QRectF(x0 - dw, y0 - dw, dw * 3, dh + dw))
+        door = QPainterPath()
+        door.moveTo(x0, horizon)
+        door.lineTo(x0, y0 + dw / 2)
+        door.arcTo(QRectF(x0, y0, dw, dw), 180, -180)
+        door.lineTo(x0 + dw, horizon)
+        door.closeSubpath()
+        p.setBrush(QColor(20, 16, 12, 220))
+        p.drawPath(door)
+    if _has(e, "fogo", "chama", "vela", "fogueira", "incêndio"):
+        for _ in range(3):
+            x = W * rng.uniform(0.2, 0.8)
+            rg = QRadialGradient(QPointF(x, horizon - H * 0.03), W * 0.08)
+            rg.setColorAt(0, QColor(255, 200, 90, 230))
+            rg.setColorAt(1, QColor(255, 90, 40, 0))
+            p.setBrush(rg)
+            p.drawEllipse(QPointF(x, horizon - H * 0.03), W * 0.08, W * 0.08)
+    if _has(e, "livro", "página", "pagina", "carta", "letra"):
+        cx, by = W * 0.5, H * 0.9
+        p.setBrush(QColor(light.red(), light.green(), light.blue(), 220))
+        for sgn in (-1, 1):
+            p.drawPolygon(QPolygonF([QPointF(cx, by), QPointF(cx + sgn * W * 0.16, by - H * 0.04),
+                                     QPointF(cx + sgn * W * 0.16, by - H * 0.14), QPointF(cx, by - H * 0.1)]))
+    if _has(e, "caixão", "caixao", "túmulo", "tumulo", "enterro", "cemitério"):
+        p.setBrush(QColor(10, 8, 8, 200))
+        cx, cy = W * rng.uniform(0.25, 0.75), horizon + (H - horizon) * 0.45
+        p.drawPolygon(QPolygonF([QPointF(cx - W * 0.05, cy), QPointF(cx - W * 0.03, cy - H * 0.04),
+                                 QPointF(cx + W * 0.07, cy - H * 0.04), QPointF(cx + W * 0.09, cy),
+                                 QPointF(cx + W * 0.07, cy + H * 0.03), QPointF(cx - W * 0.03, cy + H * 0.03)]))
+    if _has(e, "chuva", "tempestade"):
+        p.setPen(QPen(QColor(255, 255, 255, 60), 1.0 * dpr))
+        for _ in range(70):
+            x, y = rng.uniform(0, W), rng.uniform(0, H)
+            p.drawLine(QPointF(x, y), QPointF(x - 4 * dpr, y + 14 * dpr))
+        p.setPen(Qt.PenStyle.NoPen)
+    known = ("estrela", "noite", "céu", "lua", "sol", "amanhecer", "manhã", "luz", "montanha", "colina", "serra", "pico",
+             "torre", "castelo", "cidade", "biblioteca", "casa", "templo", "muralha", "mar", "rio", "água", "agua",
+             "lago", "onda", "árvore", "arvore", "floresta", "bosque", "jardim", "porta", "portão", "portal",
+             "passagem", "fogo", "chama", "vela", "fogueira", "incêndio", "livro", "página", "pagina", "carta", "letra",
+             "caixão", "caixao", "túmulo", "tumulo", "enterro", "cemitério", "chuva", "tempestade", "três", "tres")
+    if _has(e, "vento", "ventania", "brisa", "uivava"):
+        p.setPen(QPen(QColor(255, 255, 255, 55), 1.6 * dpr))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        for _ in range(6):
+            y = rng.uniform(H * 0.15, horizon * 0.9)
+            x = rng.uniform(-W * 0.1, W * 0.6)
+            path = QPainterPath(QPointF(x, y))
+            path.cubicTo(QPointF(x + W * 0.15, y - H * 0.05), QPointF(x + W * 0.25, y + H * 0.05),
+                         QPointF(x + W * 0.4, y))
+            p.drawPath(path)
+        p.setPen(Qt.PenStyle.NoPen)
+    figures = [x for x in names if not any(k in x.lower() for k in known)][:3]
+    for i, _f in enumerate(figures):  # nomes próprios viram silhuetas (ninguém é “retratado” de fato)
+        x = W * (0.3 + 0.2 * i + rng.uniform(-0.05, 0.05))
+        s = H * rng.uniform(0.12, 0.18)
+        p.setBrush(QColor(8, 6, 6, 210))
+        p.drawEllipse(QPointF(x, horizon - s * 0.95), s * 0.13, s * 0.13)
+        body = QPainterPath()
+        body.moveTo(x - s * 0.18, horizon)
+        body.quadTo(x - s * 0.16, horizon - s * 0.75, x, horizon - s * 0.82)
+        body.quadTo(x + s * 0.16, horizon - s * 0.75, x + s * 0.18, horizon)
+        p.drawPath(body)
+    vg = QRadialGradient(QPointF(W / 2, H / 2), max(W, H) * 0.75)
+    vg.setColorAt(0.6, QColor(0, 0, 0, 0))
+    vg.setColorAt(1, QColor(0, 0, 0, 110))
+    p.setBrush(vg)
+    p.drawRect(QRect(0, 0, W, H))
+    p.end()
+    pm.setDevicePixelRatio(dpr)
+    if len(_FANART_CACHE) > 300:
+        _FANART_CACHE.clear()
+    _FANART_CACHE[key] = pm
+    return pm
+
+
+class Fanart(QLabel):
+    def __init__(self, seed: int, elements: list[str], mood: str, width: int = 360) -> None:
+        super().__init__()
+        h = int(width * 0.62)
+        self.setFixedSize(width, h)
+        self.setPixmap(fanart_pixmap(seed, elements, mood, width, h))
+        self.setToolTip("Arte gerada por regras a partir dos elementos que o leitor escolheu no trecho: " +
+                        ", ".join(elements))

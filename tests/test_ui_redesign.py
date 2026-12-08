@@ -135,10 +135,15 @@ def _fill(view, days=8):
     culture.create_debate(s, pu["work_uid"], "Tomé venceria o conselho?", "Tomé", "O conselho",
                           publication_uid=pu["uid"])
     culture.request_page(s, pu["work_uid"], "Tomé")
+    from noria.community import events as evm
+    evm.create_event(s, pu["work_uid"], "concurso", "Concurso de fanarts", days=3, creation_kind="fanart")
+    evm.create_event(s, pu["work_uid"], "maratona", "Maratona", starts_in_days=1, days=2)
     prov = CultureProvider()
-    for _ in range(days):
+    for i in range(days):
         view.advance(24)
         gen.run_pending(s, prov, 80)
+        if i == 3:
+            evm.create_award(s, "Prêmio dos leitores", pu["work_uid"], 2)
     return pu
 
 
@@ -164,6 +169,25 @@ def test_community_pages_with_data(main, tmp_path, size):  # noqa: F811
     for f in s.q("SELECT uid FROM fan_works LIMIT 3"):
         ws.open(("community", "criacao", f["uid"]))
         assert "IA local" in view.page_text()
+    from noria.community import events as evm
+    for e in evm.events(s):
+        ws.open(("community", "evento", e["uid"]))
+        assert e["title"] in view.page_text() and "EFEITO" in view.page_text()
+    for a in evm.awards(s):
+        ws.open(("community", "premiacao", a["uid"]))
+        assert a["title"] in view.page_text()
+    for k in evm.RANKINGS:
+        view.filters["ranking"] = k
+        ws.open(("community", "rankings"))
+    assert s.val("SELECT COUNT(*) FROM fan_works WHERE kind = 'fanart'") > 0
+    ws.open(("community", "fanarts"))
+    from noria.ui.kit import Fanart
+    assert view.pg.findChildren(Fanart)  # a ilustração procedural aparece
+    ws.open(("community", "novo_evento"))
+    view.c_evkind.setCurrentIndex(view.c_evkind.findData("semana_teorias"))
+    view.c_subject.setText("Semana das luas")
+    view._compose_send()
+    assert view.page == "evento" and "Semana das luas" in view.page_text()
     page = culture.wiki(s)[0]
     ws.open(("community", "wiki_pagina", page["uid"]))
     assert "Tomé" in view.page_text()

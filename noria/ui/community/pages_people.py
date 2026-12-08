@@ -869,3 +869,72 @@ def _server_rss_mb() -> float:
 
 
 __all__ = ["PeopleMixin", "shutil"]
+
+
+class CultureMoreMixin:
+    """Fanarts e rankings."""
+
+    def page_fanarts(self, s) -> None:
+        self.head("Fanarts", "Ilustrações desenhadas por regras a partir dos elementos que cada leitor tirou de um "
+                  "trecho. Não usam imagens de fora e não são canônicas.", "palette")
+        rows = s.q("SELECT f.*, r.handle, r.name, r.avatar FROM fan_works f LEFT JOIN readers r ON r.uid = f.reader_uid "
+                   "WHERE f.kind = 'fanart' AND f.status = 'visivel'" + self.work_filter_sql("f.work_uid")[0] +
+                   " ORDER BY f.sim_time DESC LIMIT ?", self.work_filter_sql("f.work_uid")[1] + [self.limit])
+        if not rows:
+            self.empty("palette", "Nenhuma fanart ainda", "Surgem de leitores com esse perfil (com a IA local ligada), "
+                       "ou num concurso de fanarts em Eventos.")
+            return
+        host = QWidget()
+        flow = FlowLayout(host, spacing=12)
+        for f in rows:
+            c = self.creation_card(s, dict(f), compact=True)
+            c.setFixedWidth(372)
+            flow.addWidget(c)
+        self.pg.add(host)
+        self.more_button(len(rows))
+
+    def page_rankings(self, s) -> None:
+        from ...community import events as evm
+        self.pg.set_max_width(980)
+        cat = self.filters.get("ranking", "capitulos")
+        per = self.filters.get("ranking_periodo", "tudo")
+        self.head("Rankings", "Calculados dos registros, por período. As setas comparam com o dia anterior da "
+                  "simulação.", "medal")
+        seg = Segmented(list(evm.RANKINGS.items()), cat)
+        seg.changed.connect(lambda k: (self.filters.__setitem__("ranking", k), self.refresh(keep_scroll=True)))
+        self.pg.add(seg)
+        seg2 = Segmented(list(evm.PERIODS.items()), per)
+        seg2.changed.connect(lambda k: (self.filters.__setitem__("ranking_periodo", k),
+                                        self.refresh(keep_scroll=True)))
+        self.pg.add(seg2)
+        rows = evm.ranking(s, cat, per, self.current_work())
+        mv = evm.movements(s, cat, rows) if per == "tudo" and not self.current_work() else {}
+        if not rows:
+            self.empty("medal", "Nada para classificar neste período", "Avance o tempo para os leitores lerem, "
+                       "apoiarem, assinarem e curtirem.")
+            return
+        for r in rows:
+            card = Card("social", clickable=r["go"] is not None, margins=(14, 8, 14, 8), spacing=0)
+            if r["go"]:
+                card.clicked.connect(lambda g=r["go"]: self.go(g[0], g[1]) if g[1] else self.go(g[0]))
+            row = QHBoxLayout()
+            row.setSpacing(12)
+            num = label(str(r["rank"]), "stat")
+            num.setFixedWidth(42)
+            row.addWidget(num)
+            m = mv.get(r["uid"])
+            if m:
+                row.addWidget(chip(m, "success" if m.startswith("▲") or m == "novo" else
+                                   ("danger" if m.startswith("▼") else "neutral")))
+            col = QVBoxLayout()
+            col.setSpacing(0)
+            col.addWidget(label(r["label"], "title", wrap=True))
+            col.addWidget(label(r["detail"], "small"))
+            row.addLayout(col, 1)
+            unit = "%" if cat == "powerscaling" else ""
+            row.addWidget(label(f"{r['value']:g}{unit}", "h3"))
+            card.lay.addLayout(row)
+            self.pg.add(card)
+        if cat == "powerscaling":
+            self.note("Power Scaling: porcentagem média de votos de cada personagem nos confrontos. Opinião dos "
+                      "leitores, não fato da história.")

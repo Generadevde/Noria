@@ -39,6 +39,8 @@ class AdvanceReport:
     recommendations: int = 0
     sessions: int = 0
     likes: int = 0
+    event_joins: int = 0
+    award_votes: int = 0
     notes: list[str] = field(default_factory=list)
 
     def summary(self) -> str:
@@ -60,6 +62,10 @@ class AdvanceReport:
             parts.append(f"{self.recommendations} descobertas por indicação")
         if self.likes:
             parts.append(f"{self.likes} curtidas em comentários e mensagens")
+        if self.event_joins:
+            parts.append(f"{self.event_joins} inscrições em eventos")
+        if self.award_votes:
+            parts.append(f"{self.award_votes} votos em premiações")
         if self.sessions:
             parts.append(f"{self.sessions} entradas em leituras coletivas")
         return ", ".join(parts) + "."
@@ -106,10 +112,13 @@ def advance(store: CommunityStore, hours: float) -> AdvanceReport:
     readers = [decode(r) for r in store.q("SELECT * FROM readers WHERE active = 1 AND joined_sim <= ? ORDER BY uid",
                                           (sim1,))]
     job_candidates: list[tuple[float, dict, dict, float]] = []
+    from .events import reading_boost
+    boost = reading_boost(store, sim0, sim1)  # maratonas de leitura ativas
     with store.tx():
         for rd in readers:
             r_uid, tier, tr, pf = rd["uid"], rd["tier"], rd["traits"], rd["prefs"]
-            hours_reading = hours * float(pf.get("horas_por_dia", 0.8)) / 24 * rng.uniform(0.4, 1.6)
+            hours_reading = hours * float(pf.get("horas_por_dia", 0.8)) / 24 * rng.uniform(0.4, 1.6) * \
+                boost.get(r_uid, 1.0)
             words_budget = hours_reading * int(pf.get("palavras_por_hora", 12000))
             for w_uid, wpubs in by_work.items():
                 aff = affinity(r_uid, w_uid, tr)
@@ -213,9 +222,15 @@ def advance(store: CommunityStore, hours: float) -> AdvanceReport:
             for d in store.q("SELECT * FROM debates WHERE status = 'aberto'"):
                 if store.val("SELECT COUNT(*) FROM debate_arguments WHERE debate_uid = ?", (d["uid"],), 0):
                     culture._vote_debate(store, rng, d, sim0, sim1)
+        from . import events
+        ev = events.event_step(store, rng, sim0, sim1, max(0, budget - rep.jobs) if text_on else 0)
+        rep.jobs += ev["jobs"]
+        rep.event_joins = ev["joined"]
+        rep.award_votes = events.award_step(store, rng, sim0, sim1)
         rep.likes = culture.like_step(store, rng, sim0, sim1)
         culture.recompute_iceberg(store)
         store.set_sim_time(sim1)
+        events.snapshot_rankings(store)
         store.log(sim1, "avanco", None, None, f"{hours:g} h · " + rep.summary())
     return rep
 

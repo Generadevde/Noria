@@ -58,6 +58,11 @@ class CultureProvider(FakeProvider):
                                                "tipo": "fato"},
                                               {"texto": "Inventei que ele voa.", "trecho": 999, "tipo": "fato"}]},
                               ensure_ascii=False)
+        if "FANART" in system:
+            words = [w.strip(".,") for w in text.split() if len(w) > 4][:2] + ["dragão"]
+            return json.dumps({"titulo": f"Estudo {seed}", "legenda": "A cena do enterro em tons frios.",
+                               "trecho": int(n), "citacao": q, "elementos": words, "clima": "sombrio"},
+                              ensure_ascii=False)
         if "MENSAGEM PRIVADA" in system:
             return json.dumps({"texto": "Obrigado por escrever. Ainda estou pensando no caixão."}, ensure_ascii=False)
         return super().chat(messages, seed)

@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
@@ -302,6 +302,44 @@ CREATE TABLE IF NOT EXISTS messages (
 """
 
 
+# versão 6: eventos, premiações, histórico de rankings e fanarts (parâmetros da arte procedural)
+SCHEMA_V6 = """
+CREATE TABLE IF NOT EXISTS events (
+    uid TEXT PRIMARY KEY, work_uid TEXT REFERENCES works_public(uid), kind TEXT NOT NULL, title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '', creation_kind TEXT, start_sim REAL NOT NULL, end_sim REAL NOT NULL,
+    status TEXT NOT NULL DEFAULT 'agendado', award_uid TEXT, interview_uid TEXT, created_sim REAL NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS event_participants (
+    event_uid TEXT NOT NULL REFERENCES events(uid), reader_uid TEXT NOT NULL REFERENCES readers(uid),
+    joined_sim REAL NOT NULL, PRIMARY KEY (event_uid, reader_uid)
+);
+CREATE TABLE IF NOT EXISTS awards (
+    uid TEXT PRIMARY KEY, title TEXT NOT NULL, work_uid TEXT REFERENCES works_public(uid), kind TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'votacao', opens_sim REAL NOT NULL, closes_sim REAL NOT NULL,
+    event_uid TEXT, created_sim REAL NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS award_categories (
+    uid TEXT PRIMARY KEY, award_uid TEXT NOT NULL REFERENCES awards(uid), key TEXT NOT NULL, title TEXT NOT NULL,
+    position INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS award_nominees (
+    id INTEGER PRIMARY KEY, category_uid TEXT NOT NULL REFERENCES award_categories(uid), target_kind TEXT NOT NULL,
+    target_uid TEXT NOT NULL, label TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', merit REAL NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS award_votes (
+    category_uid TEXT NOT NULL REFERENCES award_categories(uid), reader_uid TEXT NOT NULL,
+    nominee_id INTEGER NOT NULL REFERENCES award_nominees(id), sim_time REAL NOT NULL,
+    PRIMARY KEY (category_uid, reader_uid)
+);
+CREATE TABLE IF NOT EXISTS ranking_snapshots (
+    id INTEGER PRIMARY KEY, category TEXT NOT NULL, work_uid TEXT NOT NULL DEFAULT '', sim_day INTEGER NOT NULL,
+    data TEXT NOT NULL, UNIQUE (category, work_uid, sim_day)
+);
+ALTER TABLE fan_works ADD COLUMN art TEXT NOT NULL DEFAULT '{}';
+"""
+
+
 class CommunityError(Exception):
     pass
 
@@ -331,6 +369,12 @@ class CommunityStore:
     # ---- básico ---------------------------------------------------------------------
     def migrate(self) -> None:
         v = int(self.conn.execute("PRAGMA user_version").fetchone()[0])
+        if 0 < v < SCHEMA_VERSION:  # cópia de segurança antes de atualizar um banco que já tem dados
+            dest = self.path.parent / "backups" / f"{self.path.stem}-antes-da-v{SCHEMA_VERSION}.noria"
+            if not dest.exists():
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                with sqlite3.connect(str(dest)) as out:
+                    self.conn.backup(out)
         if v > SCHEMA_VERSION:
             raise CommunityError("Esta comunidade foi criada por uma versão mais nova do NÓRIA.")
         if v < 1:
@@ -343,6 +387,8 @@ class CommunityStore:
             self.conn.executescript("BEGIN IMMEDIATE;" + SCHEMA_V4 + "PRAGMA user_version = 4;COMMIT;")
         if v < 5:
             self.conn.executescript("BEGIN IMMEDIATE;" + SCHEMA_V5 + "PRAGMA user_version = 5;COMMIT;")
+        if v < 6:
+            self.conn.executescript("BEGIN IMMEDIATE;" + SCHEMA_V6 + "PRAGMA user_version = 6;COMMIT;")
 
     def close(self) -> None:
         try:

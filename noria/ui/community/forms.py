@@ -19,13 +19,17 @@ from .common import ENV, author_profile, avatar_for
 TITLES = {"novo_topico": "Novo tópico", "nova_peticao": "Consulta do autor", "responder": "Responder",
           "status_teoria": "Situação da teoria", "nova_enquete": "Nova enquete", "nova_entrevista": "Abrir entrevista",
           "responder_pergunta": "Responder pergunta (fica privada até você publicar)",
-          "comunicado": "Comunicado do autor", "novo_debate": "Novo debate", "nova_sessao": "Nova leitura coletiva"}
+          "comunicado": "Comunicado do autor", "novo_debate": "Novo debate", "nova_sessao": "Nova leitura coletiva",
+          "novo_evento": "Novo evento"}
 HINTS = {"comunicado": "Anuncie obras, capítulos e novidades. Aparece em Notícias como declaração autoral.",
          "status_teoria": "Confirmar e refutar exigem apontar a publicação que esclarece. O texto da teoria nunca é "
                           "alterado.",
          "novo_debate": "Power Scaling: dois personagens e as condições do confronto. Debate: duas interpretações. Só "
                         "quem leu até o limite argumenta.",
          "nova_sessao": "Quem acompanha a obra pode entrar. Entrar não marca nada como lido.",
+         "novo_evento": "Leitores que acompanham a obra decidem entrar. Maratona acelera a leitura de quem participa; "
+                        "semana de teorias, concurso e sessão de perguntas geram textos com a IA local, dentro do "
+                        "orçamento. O relógio só anda quando você avança.",
          "responder_pergunta": "Sua resposta fica como rascunho privado até você publicar a entrevista."}
 
 
@@ -61,13 +65,31 @@ class FormsMixin:
         for sp in (self.c_first, self.c_last):
             sp.setRange(1, 999)
         self.c_reread = QCheckBox("Releitura (referências posteriores permitidas)")
+        self.c_evkind = QComboBox()
+        from ...community import events as evm
+        for k, v in evm.EVENT_KINDS.items():
+            self.c_evkind.addItem(v["label"], k)
+        self.c_ckind = QComboBox()
+        for k, v in culture.CREATION_TYPES.items():
+            if k != "misterio":
+                self.c_ckind.addItem(v["label"], k)
+        self.c_start = QSpinBox()
+        self.c_start.setRange(0, 30)
+        self.c_start.setSuffix(" dia(s) a partir de agora")
+        self.c_days = QSpinBox()
+        self.c_days.setRange(1, 30)
+        self.c_days.setValue(3)
+        self.c_days.setSuffix(" dia(s)")
+        self.c_evkind.currentIndexChanged.connect(self._event_kind_changed)
         self.c_pos = QComboBox()
         self.c_public = QCheckBox("Publicar agora (desmarcado = rascunho privado)")
         self.c_public.setChecked(True)
         self.c_body = QPlainTextEdit()
         self.c_body.setProperty("kind", "composer")
         self.c_body.setMinimumHeight(160)
-        rows = [("Obra:", self.c_work), ("Tipo:", self.c_kind), ("Limite de spoiler:", self.c_limit),
+        rows = [("Obra:", self.c_work), ("Tipo:", self.c_kind), ("Evento:", self.c_evkind),
+                ("Criação do concurso:", self.c_ckind), ("Começa em:", self.c_start), ("Duração:", self.c_days),
+                ("Limite de spoiler:", self.c_limit),
                 ("Categoria:", self.c_cat), ("Título:", self.c_subject), ("Lado A:", self.c_side_a),
                 ("Lado B:", self.c_side_b), ("Condições:", self.c_cond), ("Do capítulo:", self.c_first),
                 ("Até o capítulo:", self.c_last), ("", self.c_reread), ("Posição:", self.c_pos), ("", self.c_public),
@@ -86,6 +108,12 @@ class FormsMixin:
         self.compose.finish()
         self.c_work.currentIndexChanged.connect(self._fill_limits)
         self.stack.addWidget(self.compose)
+
+    def _event_kind_changed(self) -> None:
+        on = self.page == "novo_evento" and self.c_evkind.currentData() == "concurso"
+        self.c_ckind.setVisible(on)
+        if self.c_labels.get(self.c_ckind):
+            self.c_labels[self.c_ckind].setVisible(on)
 
     def _fill_limits(self) -> None:
         s = self.ensure_store()
@@ -144,9 +172,12 @@ class FormsMixin:
             self.c_kind.setCurrentIndex(max(0, self.c_kind.findData(self.arg or "confronto")))
         respond_pet = mode == "responder" and str(self.arg or "").startswith("peticao:")
         free = mode in ("novo_topico", "nova_peticao", "nova_enquete", "nova_entrevista", "comunicado", "novo_debate",
-                        "nova_sessao")
-        vis = {self.c_work: free, self.c_limit: (free and mode not in ("comunicado", "nova_sessao")) or
+                        "nova_sessao", "novo_evento")
+        ev = mode == "novo_evento"
+        vis = {self.c_work: free, self.c_limit: (free and mode not in ("comunicado", "nova_sessao", "novo_evento")) or
                mode == "status_teoria", self.c_cat: mode in ("novo_topico", "nova_peticao"),
+               self.c_evkind: ev, self.c_ckind: ev and self.c_evkind.currentData() == "concurso",
+               self.c_start: ev, self.c_days: ev,
                self.c_subject: free, self.c_pos: respond_pet or mode in ("status_teoria", "responder_pergunta"),
                self.c_kind: mode == "novo_debate", self.c_side_a: mode == "novo_debate",
                self.c_side_b: mode == "novo_debate", self.c_cond: mode == "novo_debate",
@@ -161,7 +192,8 @@ class FormsMixin:
         self.c_hint.setText(HINTS.get(mode, "Comunidade simulada · offline. O que você escreve aqui é a sua voz de "
                                             "autor; não altera o manuscrito nem vira fato canônico."))
         self.c_subject.setPlaceholderText({"nova_enquete": "A pergunta da enquete", "novo_debate": "A pergunta do "
-                                           "debate (ex.: Quem venceria?)", "nova_sessao": "Nome da sessão"}
+                                           "debate (ex.: Quem venceria?)", "nova_sessao": "Nome da sessão",
+                                           "novo_evento": "Nome do evento (ex.: Maratona de dezembro)"}
                                           .get(mode, "Título"))
         self.c_body.setPlaceholderText("Uma opção por linha. Opcional: “Opção | tema” (tema: misterio, romance, "
                                        "batalhas, emocao, universo…)" if mode == "nova_enquete" else
@@ -216,6 +248,13 @@ class FormsMixin:
                                             self.c_side_b.text(), kind=self.c_kind.currentData(),
                                             publication_uid=self.c_limit.currentData(), conditions=self.c_cond.text())
                 self.go("debate", uid)
+            elif self.page == "novo_evento":
+                from ...community import events as evm
+                uid = evm.create_event(s, self.c_work.currentData(), self.c_evkind.currentData(),
+                                       self.c_subject.text(), body, starts_in_days=self.c_start.value(),
+                                       days=self.c_days.value(), creation_kind=self.c_ckind.currentData()
+                                       if self.c_evkind.currentData() == "concurso" else None)
+                self.go("evento", uid)
             elif self.page == "nova_sessao":
                 a, b = sorted((self.c_first.value(), self.c_last.value()))
                 culture.create_session(s, self.c_work.currentData(), self.c_subject.text() or "Leitura coletiva",

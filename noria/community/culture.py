@@ -29,7 +29,10 @@ CREATION_TYPES: dict[str, dict[str, Any]] = {
                  "arch": ("leitor_misterio", "teorico", "arquivista"), "default": True},
     "fanfic": {"label": "Ficção de fã", "tag": "ficção de fã · não canônica", "min_read": 2,
                "arch": ("emocional", "fa_entusiasmado", "leitor_romance"), "default": False},
+    "fanart": {"label": "Fanart", "tag": "arte procedural · não canônica", "min_read": 1,
+               "arch": ("emocional", "worldbuilder", "fa_entusiasmado", "leitor_prosa"), "default": True},
 }
+FANART_MOODS = ("calmo", "sombrio", "vibrante", "melancolico", "misterioso")
 ICEBERG = {1: "Conhecido por muitos", 2: "Pistas discretas", 3: "Conexões de longa duração",
            4: "Questões ainda incompreendidas"}
 MULTI_KINDS = {"criacao:resenha", "criacao:dossie", "criacao:alternativo", "criacao:fanfic", "wiki"}
@@ -55,6 +58,11 @@ JSON: {"titulo": "...", "resumo": "<2 frases>", "secoes": [{"titulo": "...", "te
     "fanfic": _BASE + """Escreva uma FICÇÃO DE FÃ curta (não canônica) com personagens e lugares que aparecem nos trechos.
 Não revele nada que os trechos não mostram. JSON: {"titulo": "...", "texto": "<até 4 parágrafos curtos>",
  "trecho": <número que inspirou>}""",
+    "fanart": _BASE + """Você fez uma FANART (uma ilustração) inspirada num trecho. A imagem é desenhada pelo programa a
+partir dos ELEMENTOS que você escolher; escolha só palavras que ESTÃO no trecho (lugares, objetos, natureza, céu,
+personagens). JSON: {"titulo": "...", "legenda": "<1 a 2 frases: o que a ilustração mostra e por quê>",
+ "trecho": <número>, "citacao": "<frase copiada ou vazio>", "elementos": ["<palavra do trecho>", ...] (2 a 6),
+ "clima": "calmo|sombrio|vibrante|melancolico|misterioso"}""",
     "argumento": _BASE + """Você participa de um DEBATE organizado. Defenda o lado indicado só com o que foi publicado; se
 não houver evidência suficiente, diga isso com honestidade. Não invente feitos, números ou poderes. JSON:
 {"argumento": "<2 a 5 frases>", "trecho": <número ou null>, "citacao": "<frase copiada ou vazio>",
@@ -219,11 +227,24 @@ def validate(store: CommunityStore, job: dict, ctx, raw: str, parse, check_voice
             body = str(data.get("pergunta") or "").strip()
             if "?" not in body:
                 raise ValueError("mistério sem pergunta")
+        elif t == "fanart":
+            body = str(data.get("legenda") or "").strip()
+            src = _norm(blk["text"]) if blk else ""
+            elems = []
+            for e in data.get("elementos") or []:
+                w = _norm(str(e)).strip(" .,;:!?\"'")
+                if w and w in src and w.lower() not in [x.lower() for x in elems]:
+                    m = re.search(re.escape(w), blk["text"], re.I)  # guarda a grafia do texto (nome próprio = figura)
+                    elems.append(m.group(0) if m else w)
+            if not elems:
+                raise ValueError("fanart sem elementos que estejam no trecho")
+            mood = str(data.get("clima") or "").strip().lower().replace("ó", "o")
+            sections = [{"art": {"elements": elems[:6], "mood": mood if mood in FANART_MOODS else "calmo"}}]
         else:
             body = str(data.get("texto") or "").strip()
         if not 10 <= len(body) <= 4000:
             raise ValueError("texto vazio ou longo demais")
-        check_voice(store, job, title + " " + body + " " + " ".join(sc["text"] for sc in sections))
+        check_voice(store, job, title + " " + body + " " + " ".join(sc.get("text", "") for sc in sections))
         for r in store.q("SELECT title FROM fan_works WHERE kind = ?", (t,)):
             if _norm(r["title"]) == _norm(title):
                 raise ValueError("já existe uma criação com esse título")
@@ -278,12 +299,15 @@ def persist(store: CommunityStore, job: dict, prop: dict, model: str) -> str:
             level = None
             if prop["type"] == "misterio":
                 level = _iceberg_level(store, pub["work_uid"], prop["evidence"])
+            art = prop["sections"][0]["art"] if prop["type"] == "fanart" else {}
+            sections = [] if prop["type"] == "fanart" else prop["sections"]
             store.x("INSERT INTO fan_works (uid, kind, work_uid, publication_uid, reader_uid, title, body, sections, "
-                    "evidence, rating, level, sim_time, created_at, model, job_uid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-                    "?, ?, ?, ?, ?)", (uid, prop["type"], pub["work_uid"], pub["uid"], job["reader_uid"], prop["title"],
-                                       prop["body"], json.dumps(prop["sections"], ensure_ascii=False),
-                                       json.dumps(prop["evidence"], ensure_ascii=False), prop["rating"], level,
-                                       job["due_sim"], now_iso(), model, job["uid"]))
+                    "evidence, rating, level, sim_time, created_at, model, job_uid, art) VALUES (?, ?, ?, ?, ?, ?, ?, ?, "
+                    "?, ?, ?, ?, ?, ?, ?, ?)", (uid, prop["type"], pub["work_uid"], pub["uid"], job["reader_uid"],
+                                                prop["title"], prop["body"], json.dumps(sections, ensure_ascii=False),
+                                                json.dumps(prop["evidence"], ensure_ascii=False), prop["rating"], level,
+                                                job["due_sim"], now_iso(), model, job["uid"],
+                                                json.dumps(art, ensure_ascii=False)))
             memo = f"Fiz um(a) {CREATION_TYPES[prop['type']]['label'].lower()}: “{prop['title']}”."
             store.log(job["due_sim"], "criacao", job["reader_uid"], uid, f"{CREATION_TYPES[prop['type']]['label']}: "
                                                                           f"{prop['title']}")

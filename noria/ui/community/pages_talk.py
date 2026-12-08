@@ -657,3 +657,164 @@ class TalkMixin:
                                      f"participantes · {x['finished']} terminaram a sessão", "small"))
             card.lay.addWidget(Meter(x["finished"] / max(1, x["members"]), height=6))
             self.pg.add(card)
+
+
+class EventsMixin:
+    """Eventos e premiações."""
+
+    def event_card(self, s, e: dict) -> Card:
+        from ...community import events as evm
+        k = evm.EVENT_KINDS.get(e["kind"], {})
+        card = Card("social", clickable=True, margins=(16, 12, 16, 12), spacing=6)
+        card.clicked.connect(lambda u=e["uid"]: self.go("evento", u))
+        top = QHBoxLayout()
+        from .common import icon_pix
+        top.addWidget(icon_pix(k.get("icon", "calendar-days"), 20, "accent"))
+        top.addWidget(label(e["title"], "title", wrap=True), 1)
+        tone = {"ativo": "success", "agendado": "info", "encerrado": "neutral", "cancelado": "danger"}[e["status"]]
+        top.addWidget(chip(evm.STATUSES.get(e["status"], ""), tone))
+        card.lay.addLayout(top)
+        card.lay.addWidget(label(f"{k.get('label', '')} · de {when(e['start_sim'])[:16]} a {when(e['end_sim'])[:16]} · "
+                                 f"{e['participants']} participantes", "small", wrap=True))
+        now = self.now()
+        if e["status"] == "ativo":
+            frac = (now - e["start_sim"]) / max(1.0, e["end_sim"] - e["start_sim"])
+            card.lay.addWidget(Meter(frac, f"{int(frac * 100)}% do tempo", "success", 6))
+        if e["description"]:
+            card.lay.addWidget(body_label(e["description"], "body", 220))
+        return card
+
+    def page_eventos(self, s) -> None:
+        from ...community import events as evm
+        self.head("Eventos", "Você cria; os leitores decidem entrar. Cada evento tem um efeito concreto e registrado.",
+                  "calendar-days", [("Novo evento", "primary", "plus", lambda: self.go("novo_evento"))])
+        items = [e for e in evm.events(s) if not self.current_work() or e["work_uid"] == self.current_work()]
+        if not items:
+            self.empty("calendar-days", "Nenhum evento ainda", "Maratona de leitura, semana de teorias, concurso de "
+                       "criações ou sessão de perguntas. Nada acontece sem você criar.", "Novo evento",
+                       lambda: self.go("novo_evento"))
+            return
+        for e in items:
+            self.pg.add(self.event_card(s, e))
+
+    def page_evento(self, s) -> None:
+        from ...community import culture as cu, events as evm
+        e = evm.event(s, self.arg)
+        if not e:
+            self.empty("calendar-days", "Evento não encontrado")
+            return
+        k = evm.EVENT_KINDS[e["kind"]]
+        acts = [("Cancelar evento", "ghost", "x", lambda: self.action(f"cancelar_evento|{e['uid']}"))] if \
+            e["status"] in ("agendado", "ativo") else []
+        sub = f"{k['label']} · {evm.STATUSES[e['status']]} · de {when(e['start_sim'])[:16]} a {when(e['end_sim'])[:16]}"
+        if e["creation_kind"]:
+            sub += f" · {cu.CREATION_TYPES.get(e['creation_kind'], {}).get('label', '')}"
+        self.head(e["title"], sub, k["icon"], acts, fav="eventos")
+        box = Card("accent", margins=(14, 10, 14, 10), spacing=4)
+        box.lay.addWidget(label("EFEITO", "section"))
+        box.lay.addWidget(body_label(k["effect"]))
+        if e["description"]:
+            box.lay.addWidget(body_label(e["description"]))
+        self.pg.add(box)
+        res = evm.event_results(s, e)
+        if e["kind"] == "maratona":
+            self.pg.add(StatRow([(str(res["finished"]), "leituras concluídas por participantes durante o evento")]))
+        if e["kind"] == "semana_teorias":
+            self.section(f"Teorias da semana · {len(res['theories'])}", icon_name="lightbulb")
+            for t in res["theories"]:
+                self.pg.add(ClickRow("lightbulb", t["title"], "", lambda u=t["uid"]: self.go("teoria", u), ENV))
+        if e["kind"] == "concurso":
+            self.section(f"Participações · {len(res.get('entries', []))}", icon_name="sparkles")
+            for f in res.get("entries", []):
+                self.pg.add(self.creation_card(s, f, compact=True))
+            if e["award_uid"]:
+                self.pg.add(pbutton("Ver a premiação do concurso", "soft", "trophy",
+                                    lambda: self.go("premiacao", e["award_uid"]), env=ENV), 0, Qt.AlignmentFlag.AlignLeft)
+        if e["kind"] == "perguntas" and e["interview_uid"]:
+            self.pg.add(pbutton("Abrir a entrevista", "soft", "mic", lambda: self.go("entrevista", e["interview_uid"]),
+                                env=ENV), 0, Qt.AlignmentFlag.AlignLeft)
+        from ...community import simulation as simm
+        if simm.setting(s, "ia_ativa") != "1" and e["kind"] in ("semana_teorias", "concurso", "perguntas"):
+            self.note("Sem a IA local ligada, os leitores entram no evento mas não escrevem textos.")
+        parts = evm.participants(s, e["uid"])
+        self.section(f"Participantes · {e['participants']}", icon_name="users")
+        if not parts:
+            self.note("Ninguém entrou ainda. Leitores que acompanham a obra decidem entrar conforme o tempo passa.")
+        host = QWidget()
+        flow = FlowLayout(host, spacing=6)
+        for pp in parts[:150]:
+            who = self.P("leitor", pp["reader_uid"], pp["handle"], pp["name"], pp["avatar"])
+            flow.addWidget(avatar_for(who, 32, lambda u=pp["reader_uid"]: self.go("leitor", u)))
+        self.pg.add(host)
+
+    def award_card(self, s, a: dict) -> Card:
+        card = Card("social", clickable=True, margins=(16, 12, 16, 12), spacing=6)
+        card.clicked.connect(lambda u=a["uid"]: self.go("premiacao", u))
+        top = QHBoxLayout()
+        from .common import icon_pix
+        top.addWidget(icon_pix("trophy", 20, "accent"))
+        top.addWidget(label(a["title"], "title", wrap=True), 1)
+        top.addWidget(chip("Votação aberta" if a["status"] == "votacao" else "Resultado", "info" if
+                           a["status"] == "votacao" else "success"))
+        card.lay.addLayout(top)
+        total = sum(c["total"] for c in a["categories"])
+        card.lay.addWidget(label(f"{len(a['categories'])} categorias · {total} votos · "
+                                 f"{'até ' + when(a['closes_sim'])[:16] if a['status'] == 'votacao' else 'encerrada'}",
+                                 "small"))
+        if a["status"] == "encerrada":
+            for c in a["categories"][:3]:
+                wins = [n["label"] for n in c["nominees"] if n["id"] in c["winners"]]
+                if wins:
+                    card.lay.addWidget(label(f"🏆 {c['title']}: {' / '.join(wins)}", "body", wrap=True))
+        return card
+
+    def page_premiacoes(self, s) -> None:
+        from ...community import events as evm
+        self.head("Premiações", "Os leitores votam uma vez por categoria, só no que conhecem. O resultado é deles e "
+                  "não obriga nada.", "trophy",
+                  [("Abrir premiação dos leitores", "primary", "plus", lambda: self.action("nova_premiacao"))])
+        items = evm.awards(s)
+        if not items:
+            self.empty("trophy", "Nenhuma premiação ainda", "Os indicados saem dos registros (capítulos mais lidos, "
+                       "teorias mais apoiadas, criações mais curtidas…). Concursos também terminam aqui.")
+            return
+        for a in items:
+            self.pg.add(self.award_card(s, a))
+
+    def page_premiacao(self, s) -> None:
+        from ...community import events as evm
+        a = evm.award(s, self.arg)
+        if not a:
+            self.empty("trophy", "Premiação não encontrada")
+            return
+        sub = ("Votação aberta até " + when(a["closes_sim"])[:16]) if a["status"] == "votacao" else "Resultado final"
+        self.head(a["title"], sub + " · indicados tirados dos registros", "trophy", fav="premiacoes")
+        go = {"publicacao": "leitura", "teoria": "teoria", "criacao": "criacao", "verbete": "wiki_pagina"}
+        for c in a["categories"]:
+            card = Card("social", margins=(16, 12, 16, 12), spacing=8)
+            card.lay.addWidget(label(c["title"], "h3"))
+            total = c["total"] or 1
+            for n in c["nominees"]:
+                r = QHBoxLayout()
+                win = n["id"] in c["winners"]
+                if win:
+                    r.addWidget(chip("Vencedor", "success"))
+                link = pbutton(n["label"], "link", None, (lambda k=n["target_kind"], u=n["target_uid"]: self.go(
+                    go[k], u)) if n["target_kind"] in go else None, env=ENV)
+                r.addWidget(link, 1)
+                r.addWidget(label(f"{n['votes']} votos", "small"))
+                card.lay.addLayout(r)
+                card.lay.addWidget(Meter(n["votes"] / total, n["detail"], "success" if win else "accent", 6))
+            self.pg.add(card)
+        self.note("Cada leitor vota uma vez por categoria e só entre indicados que conhece (por exemplo: só vota em "
+                  "capítulo quem leu).")
+
+
+class StatRow(QWidget):
+    def __init__(self, items: list[tuple[str, str]]) -> None:
+        super().__init__()
+        from ..kit import StatTile
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        for v, t in items:
+            lay.addWidget(StatTile(v, t, "", ENV), 1)
